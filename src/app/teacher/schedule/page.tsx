@@ -2,7 +2,7 @@
 // Plan who teaches each section, in which room, for each class day. Parents see it at /schedule.
 import { useCallback, useEffect, useState } from "react";
 import { useTeacher } from "@/components/teacher-data";
-import { Qr } from "@/components/ui";
+import { Qr, SundayPicker } from "@/components/ui";
 import { sb } from "@/lib/supabase-browser";
 import { DEFAULT_SECTIONS, addDays, prettyDate, sundayFrom, type ScheduleItem } from "@/lib/shared";
 
@@ -77,7 +77,7 @@ export default function Schedule() {
         <div><p className="eyebrow">For parents and guests</p><h1>Schedule</h1><p className="theme">Who teaches each section, and in which room. Anyone with the link can see it, no sign-in needed. It never shows students.</p></div>
         <div className="chips" style={{ alignItems: "center" }}>
           <button className="btn ghost sm" onClick={() => setDate(addDays(date, -7))} aria-label="A week earlier">←</button>
-          <input className="input" type="date" style={{ width: "auto" }} aria-label="Class date" value={date} onChange={e => setDate(e.target.value)} />
+          <SundayPicker value={date} today={t.today} onChange={setDate} />
           <button className="btn ghost sm" onClick={() => setDate(addDays(date, 7))} aria-label="A week later">→</button>
         </div>
       </section>

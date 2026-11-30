@@ -3,7 +3,20 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { GROUPS, badgeLink, initials, type Group } from "@/lib/shared";
+import { GROUPS, addDays, badgeLink, initials, sundayFrom, type Group } from "@/lib/shared";
+
+/** A date picker that only offers Sundays, the class days: a year back to a year ahead of today. */
+export function SundayPicker({ value, today, onChange, id, label }: { value: string; today: string; onChange: (date: string) => void; id?: string; label?: string }) {
+  const first = addDays(sundayFrom(today), -52 * 7);
+  const days = Array.from({ length: 105 }, (_, k) => addDays(first, 7 * k));
+  if (value && !days.includes(value)) days.push(value), days.sort();
+  const name = (key: string) => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" }); };
+  return (
+    <select className="input" id={id} aria-label={id ? undefined : label || "Class date"} style={{ width: "auto" }} value={value} onChange={e => onChange(e.target.value)}>
+      {days.map(x => <option key={x} value={x}>{name(x)}{x === sundayFrom(today) ? (x === today ? " (today)" : " (this Sunday)") : ""}</option>)}
+    </select>
+  );
+}
 
 export function Logo({ size = 38 }: { size?: number }) {
   return (

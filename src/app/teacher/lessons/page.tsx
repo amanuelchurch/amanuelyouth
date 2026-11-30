@@ -2,8 +2,8 @@
 // The discipleship course: read a session the way the teacher manual lays it out, or edit it.
 import { useEffect, useState } from "react";
 import { useTeacher } from "@/components/teacher-data";
-import { Avatar } from "@/components/ui";
-import { MARKS, READ_MAP, THE_HOUR, addDays, answerStatus, prettyDate, reflectionStatus, sessionLabel, sundayFrom, timeOf, type Answer, type Lesson, type Mark, type Progress } from "@/lib/shared";
+import { Avatar, SundayPicker } from "@/components/ui";
+import { MARKS, READ_MAP, THE_HOUR, addDays, answerStatus, isClassDay, prettyDate, reflectionStatus, sessionLabel, sundayFrom, timeOf, type Answer, type Lesson, type Mark, type Progress } from "@/lib/shared";
 
 const blank = (date: string, session_no: number | null): Lesson => ({
   date, session_no, unit: "", title: "", subtitle: "", big_idea: "", objectives: ["", "", ""],
@@ -39,7 +39,10 @@ export default function Lessons() {
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); if (!d) return;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return setMsg("Pick a class date.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date) || !isClassDay(d.date)) return setMsg("Pick a Sunday for the class date.");
+    // Lessons are kept by date, so saving onto another lesson's Sunday would replace it.
+    const taken = t.lessons.find(l => l.date === d.date && l.date !== orig);
+    if (taken) return setMsg(`${prettyDate(d.date)} already has "${taken.title}". Move that lesson first, or pick another Sunday.`);
     if (!d.title.trim()) return setMsg("Give the session a title.");
     const L: Lesson = {
       ...d, title: d.title.trim(),
@@ -96,7 +99,7 @@ export default function Lessons() {
           <form className="panel editor" onSubmit={save}>
             <h2>{orig ? `Edit ${sessionLabel(d).toLowerCase()}` : "New session"}</h2>
             <div className="grid2">
-              <Field id="lsDate" label="Class date"><input className="input" id="lsDate" type="date" value={d.date} onChange={e => set({ date: e.target.value })} /></Field>
+              <Field id="lsDate" label="Class date"><SundayPicker id="lsDate" value={d.date} today={t.today} onChange={date => set({ date })} /></Field>
               <Field id="lsNo" label="Session number"><input className="input" id="lsNo" type="number" min={1} value={d.session_no ?? ""} onChange={e => set({ session_no: e.target.value ? Number(e.target.value) : null })} /></Field>
             </div>
             <Field id="lsUnit" label="Unit"><input className="input" id="lsUnit" value={d.unit} placeholder="Unit One · Creation, Treason, and the Need" onChange={e => set({ unit: e.target.value })} /></Field>

@@ -20,6 +20,7 @@ const ICONS: Record<string, string> = {
   absences: "M3 4.5h18V21H3zM3 9.5h18M8 2.5v4M16 2.5v4M9.5 13l5 5M14.5 13l-5 5",
   reminders: "M12 21a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zM18 16V11a6 6 0 0 0-12 0v5l-2 2h16z",
   announcements: "M4 10v4h3l7 4.5v-13L7 10zM17.5 9.5a3.5 3.5 0 0 1 0 5M20 7a7 7 0 0 1 0 10",
+  homework: "M9 4.5h10V21H5V8.5zM9 4.5v4H5M8.5 14l2.5 2.5 5-5",
   teachers: "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5",
 };
 const Icon = ({ name }: { name: string }) => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>;
@@ -27,7 +28,7 @@ const Icon = ({ name }: { name: string }) => <svg width="12" height="12" viewBox
 /** The pages, grouped down the side menu. */
 const NAV: [string, [string, string, string][]][] = [
   ["Class day", [["/teacher", "Today", "today"], ["/teacher/door", "Door display", "door"], ["/teacher/kiosk", "Kiosk", "kiosk"], ["/teacher/history", "History", "history"], ["/teacher/schedule", "Schedule", "schedule"]]],
-  ["Teaching", [["/teacher/lessons", "Lessons", "lessons"], ["/teacher/students", "Students & badges", "students"]]],
+  ["Teaching", [["/teacher/lessons", "Lessons", "lessons"], ["/teacher/homework", "Homework", "homework"], ["/teacher/students", "Students & badges", "students"]]],
   ["Families", [["/teacher/agreements", "Agreements", "agreements"], ["/teacher/announcements", "Announcements", "announcements"], ["/teacher/messages", "Parent messages", "messages"], ["/teacher/absences", "Absences", "absences"], ["/teacher/reminders", "Reminders", "reminders"]]],
 ];
 const ADMIN_NAV: [string, [string, string, string][]] = ["Admin", [["/teacher/teachers", "Teachers", "teachers"]]];
