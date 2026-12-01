@@ -2,6 +2,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NOT_CLASS_DAY, badgesFor, dayKey, isClassDay, pickupCode, streak, type Lesson, type Method, type Student } from "./shared";
+import { chaptersIn, pairsFor } from "./summaries";
 
 let client: SupabaseClient | null = null;
 export function admin(): SupabaseClient {
@@ -149,6 +150,7 @@ export function lessonFor(l: Lesson) {
     date: l.date, session_no: l.session_no, unit: l.unit, title: l.title, subtitle: l.subtitle, big_idea: l.big_idea,
     objectives: l.objectives || [], scriptures: l.scriptures || [], review: (l.review || []).map(r => r.q),
     discussion: l.discussion || [], verse_ref: l.verse_ref, verse_text: l.verse_text,
+    match: pairsFor(chaptersIn(l.book || "")),
   };
 }
 export type StudentLesson = ReturnType<typeof lessonFor>;

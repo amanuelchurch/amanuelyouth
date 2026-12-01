@@ -254,6 +254,14 @@ textarea.input { resize: vertical; line-height: 1.45 }
 .chunk:hover { border-color: var(--accent) }
 .chunk.shake { border-color: var(--bad); color: var(--bad); animation: shake .35s }
 @keyframes shake { 25% { transform: translateX(-5px) } 75% { transform: translateX(5px) } }
+.chunk[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) }
+.match-cards { display: flex; flex-direction: column; gap: 8px }
+.match-card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; line-height: 1.4; cursor: pointer }
+.match-card:hover { border-color: var(--accent) }
+.match-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent) }
+.match-card.shake { border-color: var(--bad); animation: shake .35s }
+.match-card.ok { cursor: default; border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); background: color-mix(in srgb, var(--ok) 8%, var(--surface)) }
+.match-card.ok b { color: var(--ok); font-size: .9rem }
 
 /* lesson map: drawn diagrams of a session's big ideas. God boxes are solid ink, Adam/man sun, Satan and death red. */
 .lm-fig { display: flex; flex-direction: column; gap: 14px }

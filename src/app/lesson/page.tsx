@@ -1,5 +1,6 @@
 "use client";
-// A student's session for the week: the aim, Scriptures and questions, the memory verse game, their notes and badges.
+// A student's session for the week: the aim, Scriptures and questions, the memory verse game, the match-the-summary game,
+// their notes and badges.
 // Earlier sessions open from the past-lessons list, and students on a shared computer can sign out.
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
@@ -17,7 +18,7 @@ type Me = {
   feedback?: { date: string; session_no: number | null; title: string; answers: string; reflection: string; reread?: string[] }[];
   streak: number; badges: { name: string; desc: string; on: boolean }[];
 };
-type Mode = "menu" | "verse" | "notes" | "answers" | "map";
+type Mode = "menu" | "verse" | "match" | "notes" | "answers" | "map";
 
 export default function LessonPage() {
   return <Suspense fallback={null}><Lesson /></Suspense>;
@@ -94,6 +95,7 @@ function Lesson() {
             <div className="acts-list">
               {L.review.length > 0 && <button className="act" onClick={() => setMode("answers")}><span className="ico">📝</span><span className="txt"><b>Workbook questions</b><small>{L.review.length} questions · answer and submit</small></span><span className={`st ${answerStatus(p) === "none" || answerStatus(p) === "started" ? "" : "ok"}`}>{{ none: "Start", started: "Keep going", submitted: "Submitted ✓", reviewed: "Reviewed ✓" }[answerStatus(p)]}</span></button>}
               <button className="act" onClick={() => setMode("verse")}><span className="ico">📖</span><span className="txt"><b>Memory verse</b><small>{L.verse_ref}</small></span><span className={`st ${p?.verse_done ? "ok" : ""}`}>{p?.verse_done ? "Learned ✓" : "Play"}</span></button>
+              {L.match.length >= 2 && <button className="act" onClick={() => setMode("match")}><span className="ico">🔗</span><span className="txt"><b>Match it up</b><small>Link each heading to its summary</small></span><span className="st">Play</span></button>}
               {hasMap(L.session_no) && <button className="act" onClick={() => setMode("map")}><span className="ico">🗺️</span><span className="txt"><b>Lesson map</b><small>The big ideas, drawn out</small></span><span className="st">Look</span></button>}
               <button className="act" onClick={() => setMode("notes")}><span className="ico">✏️</span><span className="txt"><b>My notes</b><small>What stood out to you</small></span><span className={`st ${p?.reflection ? "ok" : ""}`}>{p?.reflection_reviewed_at && p.reflection_comment?.trim() ? "Reply 💬" : p?.reflection_reviewed_at ? "Read ✓" : p?.reflection ? "Saved ✓" : "Write"}</span></button>
             </div>
@@ -127,6 +129,7 @@ function Lesson() {
           </>
         )}
         {me && L && g && mode === "verse" && <VerseGame text={L.verse_text} reference={L.verse_ref} grp={g} name={me.student.name} toMenu={toMenu} onDone={() => save({ verseDone: true })} />}
+        {me && L && mode === "match" && <MatchGame pairs={L.match} name={me.student.name} toMenu={toMenu} />}
         {me && L && mode === "answers" && <Answers questions={L.review} progress={p ?? null} modelAnswers={me.modelAnswers} scriptures={L.scriptures} onMap={hasMap(L.session_no) ? () => setMode("map") : undefined} toMenu={toMenu} save={save} />}
         {me && L && mode === "map" && L.session_no && (
           <>
@@ -188,6 +191,61 @@ function VerseGame({ text, reference, grp, name, toMenu, onDone }: { text: strin
       <button className="btn" onClick={start}>Play again</button>
       {toMenu}
     </div>
+  );
+}
+
+/** How many pairs one round deals, so the cards fit on a phone. */
+const MATCH_ROUND = 5;
+
+/** Like the summary tables in the book: tap a heading and the summary that goes with it, in either order. */
+function MatchGame({ pairs, name, toMenu }: { pairs: { section: string; summary: string }[]; name: string; toMenu: React.ReactNode }) {
+  const [deal, setDeal] = useState<{ heads: number[]; cards: number[] }>({ heads: [], cards: [] });
+  const [head, setHead] = useState<number | null>(null), [card, setCard] = useState<number | null>(null);
+  const [matched, setMatched] = useState<number[]>([]), [miss, setMiss] = useState(0), [shake, setShake] = useState<number | null>(null);
+  const done = deal.heads.length > 0 && matched.length === deal.heads.length;
+
+  function start() {
+    const picked = shuffle(pairs.map((_, i) => i)).slice(0, MATCH_ROUND);
+    setDeal({ heads: shuffle(picked), cards: shuffle(picked) });
+    setHead(null); setCard(null); setMatched([]); setMiss(0); setShake(null);
+  }
+  useEffect(start, [pairs]);
+
+  function choose(h: number | null, c: number | null) {
+    setShake(null);
+    if (h === null || c === null) { setHead(h); setCard(c); return; }
+    setHead(null); setCard(null);
+    if (h !== c) { setMiss(m => m + 1); setShake(c); return; }
+    const m = [...matched, h]; setMatched(m);
+    if (m.length === deal.heads.length) confetti();
+  }
+
+  if (done) return (
+    <div className="done">
+      <div className="tick">✓</div>
+      <h1>All matched, {firstName(name)}!</h1>
+      <p className="muted">{miss ? `${miss} wrong ${miss === 1 ? "try" : "tries"} on the way.` : "Not a single wrong try."}</p>
+      <button className="btn" onClick={start}>{pairs.length > MATCH_ROUND ? "Play with new headings" : "Play again"}</button>
+      {toMenu}
+    </div>
+  );
+  return (
+    <>
+      {toMenu}
+      <div><p className="eyebrow">Match it up</p><h1 style={{ fontSize: "1.6rem" }}>Which summary goes with each heading?</h1></div>
+      <p className="muted small">Tap a heading, then tap its summary.</p>
+      <div className="chunks">
+        {deal.heads.filter(i => !matched.includes(i)).map(i => (
+          <button key={i} className="chunk" aria-pressed={head === i} onClick={() => choose(head === i ? null : i, card)}>{pairs[i].section}</button>
+        ))}
+      </div>
+      <div className="match-cards">
+        {deal.cards.map(i => matched.includes(i)
+          ? <div key={i} className="match-card ok"><b>✓ {pairs[i].section}</b><span>{pairs[i].summary}</span></div>
+          : <button key={i} className={`match-card ${shake === i ? "shake" : ""}`} aria-pressed={card === i} onClick={() => choose(head, card === i ? null : i)}>{pairs[i].summary}</button>)}
+      </div>
+      <p className="muted small">{matched.length} of {deal.heads.length} matched{miss ? ` · ${miss} wrong` : ""}</p>
+    </>
   );
 }
 

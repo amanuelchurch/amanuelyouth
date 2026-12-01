@@ -108,7 +108,7 @@ export default function Lessons() {
               <Field id="lsSub" label="Subtitle"><input className="input" id="lsSub" value={d.subtitle} placeholder="The Reason for Creation · The Creation of Man" onChange={e => set({ subtitle: e.target.value })} /></Field>
             </div>
             <Field id="lsAim" label="Aim"><textarea className="input" id="lsAim" rows={2} value={d.big_idea} onChange={e => set({ big_idea: e.target.value })} /></Field>
-            <Field id="lsBook" label="Book chapters (teachers only)"><input className="input" id="lsBook" value={d.book} placeholder="Lesson 1 — The Reason for Creation (pp. 7–19)" onChange={e => set({ book: e.target.value })} /></Field>
+            <Field id="lsBook" label="Book chapters (teachers only; students get a Match it up game from these lessons)"><input className="input" id="lsBook" value={d.book} placeholder="Lesson 1 — The Reason for Creation (pp. 7–19)" onChange={e => set({ book: e.target.value })} /></Field>
 
             <h3 className="sub">They should leave holding</h3>
             <Rows items={d.objectives} add="" onChange={objectives => set({ objectives })} label="objective"
