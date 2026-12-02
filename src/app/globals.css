@@ -397,10 +397,7 @@ textarea.input { resize: vertical; line-height: 1.45 }
 .howto b { display: block } .howto small { color: var(--muted) }
 .howto .st { font-weight: 700; font-size: .85rem; color: var(--accent) }
 .howto[open] .st { visibility: hidden }
-.howto-langs { display: flex; gap: 6px; margin-top: 12px }
-.howto-langs button { flex: 1; padding: 8px 10px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); font-weight: 700; cursor: pointer }
-.howto-langs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) }
-.howto video { display: block; width: 100%; aspect-ratio: 16 / 9; margin-top: 10px; border-radius: 12px; background: #000 }
+.howto video { display: block; width: 100%; aspect-ratio: 16 / 9; margin-top: 12px; border-radius: 12px; background: #000 }
 .opts-list { display: flex; flex-direction: column; gap: 8px }
 .optb { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); font-weight: 600; font-size: 1rem; text-align: left; cursor: pointer }
 .optb span { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--line); font-weight: 800 }
