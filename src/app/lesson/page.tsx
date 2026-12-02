@@ -2,7 +2,7 @@
 // A student's session for the week: the aim, Scriptures and questions, the memory verse game, the match-the-summary game,
 // their notes and badges.
 // Earlier sessions open from the past-lessons list, and students on a shared computer can sign out.
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Footer, Logo } from "@/components/ui";
@@ -64,7 +64,7 @@ function Lesson() {
         <div className="brand"><Logo size={30} /><div><b style={{ fontSize: "1.1rem" }}>Shepherd Check-In</b></div></div>
         {me && !fromParent && <span className="who-out">{firstName(me.student.name)} · <button className="linkbtn" onClick={signOut}>Sign out</button></span>}
       </header>
-      <div className="phone-stage"><div className="phone">
+      <div className="phone-stage"><div className={`phone ${mode === "match" ? "wide" : ""}`}>
         {err && !me && <div className="done"><h1>Hmm, we can't open your lesson</h1><p className="muted">{err}</p>{back ?? <Link className="btn" href="/#signin">Sign in with your badge code</Link>}</div>}
         {!err && !me && <p className="muted">Loading your lesson…</p>}
         {me && !L && <div className="done"><h1>No lesson yet this week</h1><p className="muted">Your teacher hasn't posted it. Check back soon!</p>{back}</div>}
@@ -197,27 +197,51 @@ function VerseGame({ text, reference, grp, name, toMenu, onDone }: { text: strin
 /** How many pairs one round deals, so the cards fit on a phone. */
 const MATCH_ROUND = 5;
 
-/** Like the summary tables in the book: tap a heading and the summary that goes with it, in either order. */
+/** Like the summary tables in the book: headings on the left, summaries on the right. Drag a heading onto its summary,
+ *  or tap a heading and then its summary. */
 function MatchGame({ pairs, name, toMenu }: { pairs: { section: string; summary: string }[]; name: string; toMenu: React.ReactNode }) {
   const [deal, setDeal] = useState<{ heads: number[]; cards: number[] }>({ heads: [], cards: [] });
-  const [head, setHead] = useState<number | null>(null), [card, setCard] = useState<number | null>(null);
-  const [matched, setMatched] = useState<number[]>([]), [miss, setMiss] = useState(0), [shake, setShake] = useState<number | null>(null);
-  const done = deal.heads.length > 0 && matched.length === deal.heads.length;
+  const [held, setHeld] = useState<number | null>(null);
+  const [drag, setDrag] = useState<{ i: number; x: number; y: number; w: number } | null>(null), [over, setOver] = useState<number | null>(null);
+  const [matched, setMatched] = useState<number[]>([]), [fresh, setFresh] = useState<number | null>(null);
+  const [miss, setMiss] = useState(0), [shake, setShake] = useState<number | null>(null), [done, setDone] = useState(false);
+  const dragged = useRef(false);
+  const total = deal.heads.length;
 
   function start() {
     const picked = shuffle(pairs.map((_, i) => i)).slice(0, MATCH_ROUND);
     setDeal({ heads: shuffle(picked), cards: shuffle(picked) });
-    setHead(null); setCard(null); setMatched([]); setMiss(0); setShake(null);
+    setHeld(null); setMatched([]); setFresh(null); setMiss(0); setShake(null); setDone(false);
   }
   useEffect(start, [pairs]);
 
-  function choose(h: number | null, c: number | null) {
-    setShake(null);
-    if (h === null || c === null) { setHead(h); setCard(c); return; }
-    setHead(null); setCard(null);
-    if (h !== c) { setMiss(m => m + 1); setShake(c); return; }
-    const m = [...matched, h]; setMatched(m);
-    if (m.length === deal.heads.length) confetti();
+  function place(h: number, c: number) {
+    setHeld(null); setOver(null);
+    if (h !== c) { setMiss(m => m + 1); setShake(c); setTimeout(() => setShake(s => s === c ? null : s), 600); return; }
+    setFresh(c); setMatched([...matched, h]);
+    if (matched.length + 1 === total) { confetti(); setTimeout(() => setDone(true), 900); }
+  }
+
+  /** Follows the finger or mouse once it moves a few pixels; a press that doesn't move is left to onClick as a tap. */
+  function grab(e: React.PointerEvent<HTMLButtonElement>, i: number) {
+    if (e.button !== 0) return;
+    const r = e.currentTarget.getBoundingClientRect(), from = { x: e.clientX, y: e.clientY };
+    dragged.current = false;
+    const cardAt = (ev: PointerEvent) => document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-card]");
+    const move = (ev: PointerEvent) => {
+      if (!dragged.current && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < 6) return;
+      dragged.current = true;
+      setDrag({ i, x: ev.clientX - (from.x - r.left), y: ev.clientY - (from.y - r.top), w: r.width });
+      const c = cardAt(ev); setOver(c ? Number(c.dataset.card) : null);
+      if (ev.clientY < 70) scrollBy(0, -12); else if (ev.clientY > innerHeight - 70) scrollBy(0, 12);
+    };
+    const up = (ev: PointerEvent) => {
+      removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
+      setDrag(null); setOver(null);
+      const c = dragged.current && ev.type === "pointerup" ? cardAt(ev) : null;
+      if (c) place(i, Number(c.dataset.card));
+    };
+    addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
   }
 
   if (done) return (
@@ -232,20 +256,46 @@ function MatchGame({ pairs, name, toMenu }: { pairs: { section: string; summary:
   return (
     <>
       {toMenu}
-      <div><p className="eyebrow">Match it up</p><h1 style={{ fontSize: "1.6rem" }}>Which summary goes with each heading?</h1></div>
-      <p className="muted small">Tap a heading, then tap its summary.</p>
-      <div className="chunks">
-        {deal.heads.filter(i => !matched.includes(i)).map(i => (
-          <button key={i} className="chunk" aria-pressed={head === i} onClick={() => choose(head === i ? null : i, card)}>{pairs[i].section}</button>
-        ))}
+      <div className="mg-head">
+        <p className="eyebrow">Match it up</p>
+        <h1 style={{ fontSize: "1.6rem" }}>Which summary goes with each heading?</h1>
+        <p className="muted small">Drag a heading onto its summary, or tap a heading and then its summary.</p>
       </div>
-      <div className="match-cards">
-        {deal.cards.map(i => matched.includes(i)
-          ? <div key={i} className="match-card ok"><b>✓ {pairs[i].section}</b><span>{pairs[i].summary}</span></div>
-          : <button key={i} className={`match-card ${shake === i ? "shake" : ""}`} aria-pressed={card === i} onClick={() => choose(head, card === i ? null : i)}>{pairs[i].summary}</button>)}
+      <div className="mg-progress" aria-live="polite">
+        <div className="mg-bar"><span style={{ width: `${total ? (matched.length / total) * 100 : 0}%` }} /></div>
+        <span><b>{matched.length}</b> of {total} matched{miss ? ` · ${miss} wrong` : ""}</span>
       </div>
-      <p className="muted small">{matched.length} of {deal.heads.length} matched{miss ? ` · ${miss} wrong` : ""}</p>
+      <div className={`mg-board ${drag ? "dragging" : ""}`}>
+        <div className="mg-col">
+          <span className="mg-label">Headings</span>
+          {deal.heads.map(i => matched.includes(i)
+            ? <div key={i} className="mg-slot" aria-hidden>✓</div>
+            : <button key={i} className={`mg-tile ${drag?.i === i ? "lifted" : ""}`} aria-pressed={held === i}
+                onPointerDown={e => grab(e, i)}
+                onClick={() => { if (!dragged.current) setHeld(held === i ? null : i); }}>
+                <Grip />{pairs[i].section}
+              </button>)}
+        </div>
+        <div className="mg-col">
+          <span className="mg-label">Summaries</span>
+          {deal.cards.map(i => matched.includes(i)
+            ? <div key={i} className={`mg-card ok ${fresh === i ? "fresh" : ""}`}><span className="mg-badge">✓ {pairs[i].section}</span>{pairs[i].summary}</div>
+            : <button key={i} data-card={i} className={`mg-card ${over === i ? "over" : ""} ${held !== null ? "armed" : ""} ${shake === i ? "shake" : ""}`} onClick={() => held !== null && place(held, i)}>
+                <span className="mg-drop">{held !== null ? "Tap to place here" : "Drop a heading here"}</span>{pairs[i].summary}
+              </button>)}
+        </div>
+      </div>
+      {drag && <div className="mg-tile mg-ghost" style={{ left: drag.x, top: drag.y, width: drag.w }} aria-hidden><Grip />{pairs[drag.i].section}</div>}
     </>
+  );
+}
+
+/** The six-dot handle that says "you can drag me". */
+function Grip() {
+  return (
+    <svg className="mg-grip" width="10" height="16" viewBox="0 0 10 16" aria-hidden>
+      {[3, 8, 13].flatMap(y => [<circle key={`a${y}`} cx="2.5" cy={y} r="1.5" />, <circle key={`b${y}`} cx="7.5" cy={y} r="1.5" />])}
+    </svg>
   );
 }
 

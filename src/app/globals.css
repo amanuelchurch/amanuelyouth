@@ -255,13 +255,47 @@ textarea.input { resize: vertical; line-height: 1.45 }
 .chunk.shake { border-color: var(--bad); color: var(--bad); animation: shake .35s }
 @keyframes shake { 25% { transform: translateX(-5px) } 75% { transform: translateX(5px) } }
 .chunk[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) }
-.match-cards { display: flex; flex-direction: column; gap: 8px }
-.match-card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; line-height: 1.4; cursor: pointer }
-.match-card:hover { border-color: var(--accent) }
-.match-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent) }
-.match-card.shake { border-color: var(--bad); animation: shake .35s }
-.match-card.ok { cursor: default; border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); background: color-mix(in srgb, var(--ok) 8%, var(--surface)) }
-.match-card.ok b { color: var(--ok); font-size: .9rem }
+
+/* Match it up: headings on the left are dragged (or tapped) onto summaries on the right. */
+.phone.wide { width: min(100%, 780px) }
+.mg-head { display: flex; flex-direction: column; gap: 4px }
+.mg-progress { display: flex; align-items: center; gap: 12px; font-size: .85rem; color: var(--muted); white-space: nowrap }
+.mg-progress b { color: var(--ink) }
+.mg-bar { flex: 1; height: 10px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); overflow: hidden }
+.mg-bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width .45s ease }
+.mg-board { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; align-items: start }
+.mg-board.dragging, .mg-board.dragging * { cursor: grabbing !important }
+.mg-col { display: flex; flex-direction: column; gap: 10px }
+.mg-label { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding-left: 2px }
+.mg-tile { position: relative; display: flex; align-items: center; gap: 9px; min-height: 58px; padding: 10px 12px 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font-family: var(--f-display); font-weight: 800; font-size: .92rem; line-height: 1.25; text-align: left; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .15s, border-color .15s, box-shadow .15s, opacity .15s }
+.mg-tile::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: var(--accent) }
+.mg-tile:hover { border-color: var(--accent); transform: translateY(-1px) }
+.mg-tile[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent) }
+.mg-tile[aria-pressed="true"]::before { background: var(--accent-ink) }
+.mg-tile.lifted { opacity: .3; transform: none; box-shadow: none; border-style: dashed }
+.mg-grip { flex: none; fill: currentColor; opacity: .45 }
+.mg-ghost { position: fixed; z-index: 60; margin: 0; pointer-events: none; border-color: var(--accent); transform: rotate(-2deg) scale(1.04); box-shadow: 0 22px 44px -14px rgba(21, 35, 58, .45); transition: none }
+.mg-slot { min-height: 58px; display: grid; place-items: center; border-radius: 14px; border: 2px dashed color-mix(in srgb, var(--ok) 40%, var(--line)); color: var(--ok); font-weight: 800; font-size: 1.1rem }
+.mg-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font: inherit; font-size: .88rem; line-height: 1.45; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s, background .25s }
+.mg-drop { align-self: stretch; display: flex; align-items: center; justify-content: center; min-height: 28px; border-radius: 10px; border: 1.5px dashed var(--line); color: var(--muted); font-size: .74rem; font-weight: 700; transition: inherit }
+.mg-card.over, .mg-card.armed:hover { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); transform: scale(1.015) }
+.mg-card.over .mg-drop, .mg-card.armed .mg-drop { border-color: var(--accent); color: var(--accent-text); background: color-mix(in srgb, var(--accent) 9%, transparent) }
+.mg-card.shake { border-color: var(--bad); animation: shake .35s }
+.mg-card.shake .mg-drop { border-color: var(--bad); color: var(--bad) }
+.mg-card.ok { cursor: default; border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); background: color-mix(in srgb, var(--ok) 9%, var(--surface)); box-shadow: none }
+.mg-card.fresh { animation: mg-pop .45s ease }
+@keyframes mg-pop { 40% { transform: scale(1.035) } 100% { transform: none } }
+.mg-badge { align-self: flex-start; padding: 5px 11px; border-radius: 99px; background: var(--ok); color: var(--surface); font-family: var(--f-display); font-weight: 800; font-size: .8rem; line-height: 1.25 }
+@media (min-width: 640px) {
+  .mg-board { gap: 20px }
+  .mg-tile { font-size: 1rem; padding: 12px 14px 12px 16px }
+  .mg-card { font-size: .95rem; padding: 14px 16px }
+}
+@media (max-width: 380px) {
+  .mg-board { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 8px }
+  .mg-tile { font-size: .84rem; padding: 9px 9px 9px 12px; gap: 6px }
+  .mg-card { font-size: .82rem; padding: 10px }
+}
 
 /* lesson map: drawn diagrams of a session's big ideas. God boxes are solid ink, Adam/man sun, Satan and death red. */
 .lm-fig { display: flex; flex-direction: column; gap: 14px }
