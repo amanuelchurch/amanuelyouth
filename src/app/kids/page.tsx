@@ -2,30 +2,38 @@
 // The check-in desk. A volunteer finds the child, records who dropped them off with a phone number, and hands
 // the parent a pickup code. At pickup the parent shows the code, and the volunteer records who took the child.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Sheet, isLeader, kidsApi, prettyPhone, useKidsMe } from "@/components/kids";
-import { CHURCH_NAME, firstName, initials, prettyDate, smsHref, timeOf, type KidsCheckin, type KidsChild, type KidsClass } from "@/lib/shared";
+import Link from "next/link";
+import { Path, RecordHead, Related, Sheet, Tabs, Tile, isLeader, kidsApi, prettyPhone, useKidsMe, useKidsSearch } from "@/components/kids";
+import { CHURCH_NAME, firstName, initials, prettyDate, smsHref, timeOf, type KidsCheckin, type KidsChild, type KidsClass, type KidsShift } from "@/lib/shared";
 
 type Desk = { today: string; date: string; classDay: boolean; classes: KidsClass[]; children: KidsChild[]; checkins: KidsCheckin[] };
 type Show = "all" | "waiting" | "here" | "out";
 type Open = { kind: "in" | "out" | "edit"; child: KidsChild } | { kind: "add" } | null;
 
+type Duty = { classes: KidsClass[]; people: { id: string; name: string }[]; shifts: KidsShift[] };
+
 export default function KidsDesk() {
-  const me = useKidsMe();
-  const [d, setD] = useState<Desk | null>(null), [err, setErr] = useState("");
-  const [q, setQ] = useState(""), [cls, setCls] = useState(""), [show, setShow] = useState<Show>("all");
+  const me = useKidsMe(), { q, setQ } = useKidsSearch();
+  const [d, setD] = useState<Desk | null>(null), [err, setErr] = useState(""), [duty, setDuty] = useState<Duty | null>(null);
+  const [cls, setCls] = useState(""), [show, setShow] = useState<Show>("all");
   const [open, setOpen] = useState<Open>(null), [flash, setFlash] = useState("");
 
   const load = useCallback(() => kidsApi<Desk>("/api/kids").then(x => { setD(x); setErr(""); }, e => setErr(e.message)), []);
   useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { if (d?.today) kidsApi<Duty>(`/api/kids/schedule?date=${d.today}`).then(setDuty, () => {}); }, [d?.today]);
   const close = useCallback(() => setOpen(null), []);
 
   const byChild = useMemo(() => new Map((d?.checkins || []).map(c => [c.student_id, c])), [d]);
   const className = (id: string | null) => d?.classes.find(c => c.id === id)?.name || "";
   const status = (k: KidsChild): Show => { const c = byChild.get(k.id); return !c ? "waiting" : c.out_at ? "out" : "here"; };
-  const list = (d?.children || []).filter(k =>
-    (!q.trim() || [k.name, k.parent_name, k.parent_phone].some(x => x?.toLowerCase().includes(q.trim().toLowerCase()))) &&
-    (!cls || (cls === "none" ? !k.class_id : k.class_id === cls)) && (show === "all" || status(k) === show));
-  const here = d ? d.checkins.filter(c => !c.out_at).length : 0, out = d ? d.checkins.filter(c => c.out_at).length : 0;
+  const inClass = (d?.children || []).filter(k => !cls || (cls === "none" ? !k.class_id : k.class_id === cls));
+  const list = inClass.filter(k => (!q.trim() || [k.name, k.parent_name, k.parent_phone].some(x => x?.toLowerCase().includes(q.trim().toLowerCase()))) && (show === "all" || status(k) === show));
+  const count = (st: Show) => inClass.filter(k => st === "all" || status(k) === st).length;
+  const here = d ? d.checkins.filter(c => !c.out_at) : [], out = d ? d.checkins.filter(c => c.out_at).length : 0;
+  const kid = (id: string) => d?.children.find(k => k.id === id);
+  const notes = (d?.children || []).filter(k => k.note);
+  const onDuty = (duty?.shifts || []).filter(s => s.volunteers.length);
+  const add = () => setOpen({ kind: "add" });
 
   async function undo(c: KidsCheckin, k: KidsChild) {
     try { await kidsApi("/api/kids", "POST", { action: "undo", checkinId: c.id }); setFlash(`${k.name}'s check-in was undone.`); load(); } catch (e: any) { setFlash(e.message); }
@@ -33,82 +41,92 @@ export default function KidsDesk() {
 
   return (
     <>
-      <section className="dc kd-hero">
-        <div className="dc-body kd-hero-in">
-          <div>
-            <p className="eyebrow">{d ? prettyDate(d.today, true) : "Today"}</p>
-            <h1>Check-in desk</h1>
-            <p className="muted">Find the child, write down who dropped them off, and give the parent the pickup code.</p>
-          </div>
-          <div className="dash-stats kd-stats">
-            <div><b>{d?.checkins.length ?? "–"}</b><span>Checked in</span></div>
-            <div><b>{d ? here : "–"}</b><span>Still here</span></div>
-            <div><b>{d ? out : "–"}</b><span>Picked up</span></div>
-          </div>
-        </div>
-      </section>
-      {d && !d.classDay && <div className="banner">Today isn't a Sunday. Check-in opens on Sunday morning.</div>}
-      {err && <div className="banner" role="alert">{err}</div>}
-      {flash && <div className="banner" role="status">{flash} <button className="linkbtn" onClick={() => setFlash("")}>OK</button></div>}
+      <RecordHead icon="desk" tone="orange" label="Check-in desk" title={d ? prettyDate(d.today, true) : "Today"}
+        actions={<div className="sf-group"><button className="sf-btn" onClick={add}>+ Add a child</button><Link className="sf-btn" href="/kids/classes">Classes</Link><Link className="sf-btn" href="/kids/schedule">Schedule</Link></div>}
+        fields={[["Checked in", d?.checkins.length ?? "–"], ["Still here", d ? here.length : "–"], ["Picked up", d ? out : "–"], ["Children", d?.children.length ?? "–"], ["Volunteers on duty", duty ? new Set(onDuty.flatMap(s => s.volunteers)).size : "–"]]} />
+      {d && !d.classDay && <div className="sf-alert">Today isn't a Sunday. Check-in opens on Sunday morning.</div>}
+      {err && <div className="sf-alert" role="alert">{err}</div>}
+      {flash && <div className="sf-alert ok" role="status">{flash} <button className="linkbtn" onClick={() => setFlash("")}>OK</button></div>}
 
-      <section className="dc">
-        <div className="kd-tools">
-          <label className="kd-search"><span className="sr">Find a child</span>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-            <input className="input" placeholder="Find a child or parent" value={q} onChange={e => setQ(e.target.value)} />
-          </label>
-          {d && d.classes.length > 0 && (
-            <select className="input kd-cls" aria-label="Class" value={cls} onChange={e => setCls(e.target.value)}>
-              <option value="">All classes</option>
-              {d.classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              <option value="none">No class yet</option>
-            </select>
-          )}
-          <button className="btn" onClick={() => setOpen({ kind: "add" })}>+ Add a child</button>
-        </div>
-        <div className="kd-pills" role="group" aria-label="Show">
-          {([["all", "Everyone"], ["waiting", "Not here yet"], ["here", "Here now"], ["out", "Picked up"]] as [Show, string][]).map(([k, label]) => (
-            <button key={k} aria-pressed={show === k} onClick={() => setShow(k)}>{label}</button>
-          ))}
-        </div>
+      <Path label="Show children" current={show} onPick={k => setShow(k as Show)}
+        steps={[{ key: "all", label: `Everyone (${count("all")})` }, { key: "waiting", label: `Not here yet (${count("waiting")})` }, { key: "here", label: `Here now (${count("here")})` }, { key: "out", label: `Picked up (${count("out")})` }]}
+        action={<button className="sf-btn brand pill" onClick={add}>+ Add a child</button>} />
 
-        {!d && !err && <p className="muted dc-body">Loading children…</p>}
-        {d && (
-          <ul className="kd-list">
-            {list.map(k => {
-              const c = byChild.get(k.id), st = status(k);
-              return (
-                <li key={k.id} className={`kd-row is-${st}`}>
-                  <span className="kd-av" aria-hidden="true">{initials(k.name)}</span>
-                  <div className="kd-info">
-                    <div className="kd-name"><b>{k.name}</b>
-                      {className(k.class_id) && <span className="chip m">{className(k.class_id)}</span>}
-                      {k.visitor && <span className="chip visit">Visitor</span>}
-                      {k.note && <span className="chip kd-note" title={k.note}>⚠ {k.note}</span>}
+      <div className="sf-cols">
+        <section className="sf-card sf-maincol">
+          <Tabs label="Class" value={cls} onChange={setCls} tabs={[["", "All classes"], ...(d?.classes || []).map(c => [c.id, c.name] as [string, string]), ...(d?.children.some(k => !k.class_id) ? [["none", "No class"] as [string, string]] : [])]} />
+          <div className="sf-composer">
+            <div className="sf-subtabs"><span aria-current="true">Find a child</span></div>
+            <form className="sf-composer-row" onSubmit={e => e.preventDefault()}>
+              <label htmlFor="kq">Child or parent</label>
+              <input id="kq" className="sf-input" placeholder="Type a name or phone number" value={q} onChange={e => setQ(e.target.value)} />
+              <button type="button" className="sf-btn brand" onClick={add}>Add a child</button>
+            </form>
+          </div>
+          <h3 className="sf-sec"><span>Children</span></h3>
+          {!d && !err && <p className="sf-empty">Loading children…</p>}
+          {d && (
+            <ul className="sf-timeline">
+              {list.map(k => {
+                const c = byChild.get(k.id), st = status(k);
+                return (
+                  <li key={k.id} className={`sf-item is-${st}`}>
+                    <Tile text={initials(k.name)} tone={st === "here" ? "green" : st === "out" ? "gray" : "orange"} />
+                    <div className="sf-item-body">
+                      <div className="sf-item-title"><button className="sf-link" onClick={() => setOpen({ kind: "edit", child: k })}>{k.name}</button>
+                        {k.visitor && <span className="sf-badge">Visitor</span>}
+                        {k.note && <span className="sf-badge bad" title={k.note}>⚠ {k.note}</span>}
+                      </div>
+                      <dl className="sf-inline">
+                        <div><dt>Parent</dt><dd>{k.parent_name || "Not added"}</dd></div>
+                        {k.parent_phone && <div><dt>Phone</dt><dd><a className="sf-link" href={`tel:${k.parent_phone}`}>{prettyPhone(k.parent_phone)}</a></dd></div>}
+                        <div><dt>Class</dt><dd>{className(k.class_id) || "Not set"}</dd></div>
+                      </dl>
+                      {c && <p className="sf-item-note">Checked in {timeOf(c.at)}{c.dropoff_name && <> by {c.dropoff_name}</>}{c.out_at && <> · Picked up {timeOf(c.out_at)}{c.pickup_name && <> by {c.pickup_name}</>}</>}</p>}
                     </div>
-                    <div className="muted small">{k.parent_name || k.parent_phone ? <>Parent: {k.parent_name || "–"}{k.parent_phone && <> · <a href={`tel:${k.parent_phone}`}>{prettyPhone(k.parent_phone)}</a></>}</> : "No parent contact yet"}
-                      {" "}<button className="linkbtn small" onClick={() => setOpen({ kind: "edit", child: k })}>Edit</button></div>
-                    {c && <div className="small kd-trail">
-                      In {timeOf(c.at)}{c.dropoff_name && <> by {c.dropoff_name}</>}
-                      {c.out_at && <> · Out {timeOf(c.out_at)}{c.pickup_name && <> by {c.pickup_name}</>}</>}
-                    </div>}
-                  </div>
-                  <div className="kd-act">
-                    {st === "waiting" && <button className="btn" disabled={!d.classDay} onClick={() => setOpen({ kind: "in", child: k })}>Check in</button>}
-                    {st === "here" && c && <>
-                      {c.pickup && <span className="kd-code" title="Pickup code">#{c.pickup}</span>}
-                      <button className="btn kd-outbtn" onClick={() => setOpen({ kind: "out", child: k })}>Check out</button>
-                      {isLeader(me) && <button className="linkbtn small" onClick={() => undo(c, k)}>Undo</button>}
-                    </>}
-                    {st === "out" && <span className="out">✓ Picked up</span>}
-                  </div>
-                </li>
-              );
-            })}
-            {!list.length && <li className="kd-empty muted">{d.children.length ? "No child matches." : "No children yet. Add the first one."}</li>}
-          </ul>
-        )}
-      </section>
+                    <div className="sf-item-side">
+                      <span className="sf-item-when">{st === "waiting" ? "Not here yet" : st === "here" ? <>Here<br /><small>since {timeOf(c!.at)}</small></> : "Picked up"}</span>
+                      <div className="sf-item-acts">
+                        {st === "waiting" && <button className="sf-btn brand" disabled={!d.classDay} onClick={() => setOpen({ kind: "in", child: k })}>Check in</button>}
+                        {st === "here" && c && <>
+                          {c.pickup && <span className="sf-code" title="Pickup code">#{c.pickup}</span>}
+                          <button className="sf-btn dark" onClick={() => setOpen({ kind: "out", child: k })}>Check out</button>
+                          {isLeader(me) && <button className="sf-btn ghost sm" onClick={() => undo(c, k)}>Undo</button>}
+                        </>}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+              {!list.length && <li className="sf-empty">{d.children.length ? "No child matches." : "No children yet. Add the first one."}</li>}
+            </ul>
+          )}
+        </section>
+
+        <aside className="sf-side">
+          <Related icon="child" tone="green" title="Here now" count={here.length} foot={here.length > 0 && <button className="sf-link" onClick={() => setShow("here")}>View all</button>}>
+            {here.length ? here.slice(0, 6).map(c => { const k = kid(c.student_id); return k && (
+              <div key={c.id} className="sf-rel-item"><Tile text={initials(k.name)} tone="green" size={30} />
+                <div><button className="sf-link" onClick={() => setOpen({ kind: "out", child: k })}>{k.name}</button>{c.pickup && <span className="sf-badge">#{c.pickup}</span>}
+                  <dl className="sf-kv"><dt>Since</dt><dd>{timeOf(c.at)}</dd><dt>Dropped off by</dt><dd>{c.dropoff_name || "–"}</dd></dl></div></div>); })
+              : <p className="sf-empty sm">Nobody is checked in right now.</p>}
+          </Related>
+          <Related icon="alert" tone="red" title="Allergy & medical notes" count={notes.length}>
+            {notes.length ? notes.slice(0, 8).map(k => (
+              <div key={k.id} className="sf-rel-item"><Tile text={initials(k.name)} tone={status(k) === "here" ? "green" : "gray"} size={30} />
+                <div><button className="sf-link" onClick={() => setOpen({ kind: "edit", child: k })}>{k.name}</button>
+                  <dl className="sf-kv"><dt>Note</dt><dd className="bad">{k.note}</dd><dt>Status</dt><dd>{status(k) === "here" ? "Here now" : status(k) === "out" ? "Picked up" : "Not here"}</dd></dl></div></div>))
+              : <p className="sf-empty sm">No notes.</p>}
+          </Related>
+          <Related icon="volunteers" tone="purple" title="On duty today" count={onDuty.length} foot={<Link className="sf-link" href="/kids/schedule">View schedule</Link>}>
+            {onDuty.length ? onDuty.map(s => (
+              <div key={s.class_id} className="sf-rel-item"><Tile icon="classes" tone="purple" size={30} />
+                <div><b className="sf-link-plain">{duty!.classes.find(c => c.id === s.class_id)?.name || "A class"}</b>
+                  <dl className="sf-kv"><dt>Volunteers</dt><dd>{s.volunteers.map(v => duty!.people.find(p => p.id === v)?.name || "Removed").join(", ")}</dd></dl></div></div>))
+              : <p className="sf-empty sm">Nobody is on the schedule today.</p>}
+          </Related>
+        </aside>
+      </div>
 
       {d && open?.kind === "in" && <CheckInSheet child={open.child} onClose={close} onDone={load} />}
       {d && open?.kind === "out" && byChild.get(open.child.id) && <CheckOutSheet child={open.child} c={byChild.get(open.child.id)!} onClose={close} onDone={m => { setFlash(m); load(); }} />}

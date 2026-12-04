@@ -5,18 +5,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { sb } from "@/lib/supabase-browser";
-import { Footer, Logo } from "@/components/ui";
-import { KidsContext, isLeader, type KidsMe } from "@/components/kids";
+import { Logo } from "@/components/ui";
+import { KIcon, KidsContext, KidsSearch, isLeader, type KidsMe } from "@/components/kids";
 import { CHURCH_NAME, KIDS_ROLES, initials, isKidsRole } from "@/lib/shared";
 
-const TABS: [string, string, boolean][] = [
-  ["/kids", "Check-in", false], ["/kids/schedule", "Schedule", false], ["/kids/classes", "Classes", false],
-  ["/kids/volunteers", "Volunteers", true], ["/kids/attendance", "Attendance", true],
+const TABS: [string, string, string, boolean][] = [
+  ["/kids", "Check-in", "desk", false], ["/kids/schedule", "Schedule", "schedule", false], ["/kids/classes", "Classes", "classes", false],
+  ["/kids/volunteers", "Volunteers", "volunteers", true], ["/kids/attendance", "Attendance", "attendance", true],
 ];
 
 export default function KidsLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter(), path = usePathname();
-  const [me, setMe] = useState<KidsMe | "teacher" | "none" | null>(null);
+  const [me, setMe] = useState<KidsMe | "teacher" | "none" | null>(null), [q, setQ] = useState("");
   useEffect(() => {
     sb().auth.getSession().then(async ({ data }) => {
       if (!data.session) { router.replace("/login"); return; }
@@ -33,34 +33,43 @@ export default function KidsLayout({ children }: { children: React.ReactNode }) 
 
   if (me === null) return <div className="wrap"><p className="muted" style={{ padding: 40 }}>Loading…</p></div>;
   if (typeof me === "string") return (
-    <div className="dash"><main className="dash-main"><section className="dc" style={{ maxWidth: 520, margin: "60px auto" }}><div className="dc-body">
-      <h1>{me === "teacher" ? "This is for the kids ministry" : "This account isn't set up for the kids ministry"}</h1>
+    <div className="sf"><main className="sf-page"><section className="sf-card" style={{ maxWidth: 520, margin: "60px auto", padding: 20 }}>
+      <h1 style={{ fontSize: "1.4rem" }}>{me === "teacher" ? "This is for the kids ministry" : "This account isn't set up for the kids ministry"}</h1>
       <p className="muted">{me === "teacher" ? "Your teacher account opens the discipleship screens." : "Ask your kids ministry leader to add you as a volunteer, then sign in with your volunteer ID and PIN."}</p>
-      <div className="chips">{me === "teacher" && <Link className="btn" href="/teacher">Go to the teacher screens</Link>}<button className="btn ghost" onClick={() => sb().auth.signOut()}>Sign out</button></div>
-    </div></section></main></div>
+      <div className="chips">{me === "teacher" && <Link className="sf-btn brand" href="/teacher">Go to the teacher screens</Link>}<button className="sf-btn" onClick={() => sb().auth.signOut()}>Sign out</button></div>
+    </section></main></div>
   );
 
   const who = me.name || me.volunteer_id || "Volunteer";
+  const tabs = TABS.filter(([, , , lead]) => !lead || isLeader(me));
   return (
     <KidsContext.Provider value={me}>
-      <div className="dash kd">
-        <header className="dash-bar noprint">
-          <div className="dash-bar-in">
-            <Link href="/kids" className="brand" style={{ textDecoration: "none", color: "inherit" }}><Logo size={34} /><div><b>Kids Check-In</b><small>{CHURCH_NAME}</small></div></Link>
-            <div className="dash-user" style={{ marginLeft: "auto" }}>
-              {me.role === "admin" && <Link href="/teacher" className="btn ghost sm">Teacher screens</Link>}
-              <span className="dash-av" aria-hidden="true">{initials(who) || "V"}</span>
-              <span className="kd-who"><span className="dash-name">{who}</span><small className="muted">{KIDS_ROLES[me.role]}{me.volunteer_id ? ` · ${me.volunteer_id}` : ""}</small></span>
-              <button className="btn ghost sm" onClick={() => sb().auth.signOut()}>Sign out</button>
-            </div>
-          </div>
-          <nav className="dash-tabs" aria-label="Pages">
-            {TABS.filter(([, , lead]) => !lead || isLeader(me)).map(([href, label]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
+      <KidsSearch.Provider value={{ q, setQ }}>
+        <div className="sf">
+          <nav className="sf-rail noprint" aria-label="Pages">
+            <Link href="/kids" className="sf-rail-logo" aria-label="Kids Check-In home"><Logo size={30} /></Link>
+            {tabs.map(([href, label, icon]) => (
+              <Link key={href} href={href} aria-current={path === href ? "page" : undefined} title={label}><KIcon name={icon} size={20} /><span>{label}</span></Link>
+            ))}
+            {me.role === "admin" && <Link href="/teacher" className="sf-rail-end" title="Teacher screens"><KIcon name="teacher" size={20} /><span>Teachers</span></Link>}
           </nav>
-        </header>
-        <main className="dash-main">{children}</main>
-        <Footer />
-      </div>
+          <div className="sf-main">
+            <header className="sf-top noprint">
+              <div className="sf-brand"><b>Kids Check-In</b><small>{CHURCH_NAME}</small></div>
+              <form className="sf-search" role="search" onSubmit={e => { e.preventDefault(); if (path !== "/kids") router.push("/kids"); }}>
+                <KIcon name="search" size={16} />
+                <input aria-label="Find a child or parent" placeholder="Find a child or parent" value={q} onChange={e => { setQ(e.target.value); if (path !== "/kids" && e.target.value) router.push("/kids"); }} />
+              </form>
+              <div className="sf-me">
+                <span className="sf-me-txt"><b>{who}</b><small>{KIDS_ROLES[me.role]}{me.volunteer_id ? ` · ${me.volunteer_id}` : ""}</small></span>
+                <span className="sf-av" aria-hidden="true">{initials(who) || "V"}</span>
+                <button className="sf-icon-btn" onClick={() => sb().auth.signOut()} aria-label="Sign out" title="Sign out"><KIcon name="logout" size={18} /></button>
+              </div>
+            </header>
+            <main className="sf-page">{children}</main>
+          </div>
+        </div>
+      </KidsSearch.Provider>
     </KidsContext.Provider>
   );
 }
