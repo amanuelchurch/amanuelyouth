@@ -303,3 +303,56 @@ end $$;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('media', 'media', true, 52428800, array['video/mp4', 'image/jpeg', 'image/png'])
 on conflict (id) do nothing;
+
+-- Kids ministry (elementary). Leaders add volunteers, plan which volunteers serve in which class each Sunday,
+-- and run check-in with them. Volunteers sign in with a volunteer ID and a PIN. Neither sees the discipleship
+-- lessons: is_staff() below means discipleship teachers and admins only, so every policy above keeps them out.
+-- The kids screens go through the app's server, which checks the role, so the new tables have no policies.
+alter table staff drop constraint if exists staff_role_check;
+alter table staff add constraint staff_role_check check (role in ('teacher', 'admin', 'leader', 'volunteer'));
+alter table staff add column if not exists volunteer_id text unique;
+alter table staff add column if not exists phone text not null default '';
+
+create or replace function is_staff() returns boolean
+  language sql stable security definer set search_path = public
+  as $$ select exists (select 1 from staff where user_id = auth.uid() and role in ('teacher', 'admin')) $$;
+
+-- The elementary classes, such as "Pre-K" or "Grades 1–2", each with its usual room.
+create table if not exists kids_classes (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 1 and 60),
+  ages text not null default '',
+  room text not null default '',
+  sort int not null default 0
+);
+alter table kids_classes enable row level security;
+
+-- Which volunteers serve in each class on a Sunday.
+create table if not exists kids_schedule (
+  date date not null,
+  class_id uuid not null references kids_classes(id) on delete cascade,
+  volunteers uuid[] not null default '{}',
+  starts text not null default '',   -- "HH:MM"
+  ends text not null default '',
+  note text not null default '',
+  primary key (date, class_id)
+);
+alter table kids_schedule enable row level security;
+
+-- A child's parent, and their class.
+alter table students add column if not exists parent_name text not null default '';
+alter table students add column if not exists class_id uuid references kids_classes(id) on delete set null;
+
+-- Who dropped the child off and who picked them up, with their phone numbers, and which volunteer did each.
+alter table checkins add column if not exists dropoff_name text not null default '';
+alter table checkins add column if not exists dropoff_phone text not null default '';
+alter table checkins add column if not exists pickup_name text not null default '';
+alter table checkins add column if not exists pickup_phone text not null default '';
+alter table checkins add column if not exists checked_in_by uuid references auth.users(id) on delete set null;
+alter table checkins add column if not exists checked_out_by uuid references auth.users(id) on delete set null;
+
+-- Which ministry a child belongs to. Everyone before the kids ministry, and their attendance, stays in the
+-- discipleship class. Children added at the kids check-in desk are 'kids': they show only on the kids screens,
+-- never on the teacher screens or at the discipleship door.
+alter table students add column if not exists ministry text not null default 'discipleship' check (ministry in ('discipleship', 'kids'));
+create index if not exists students_ministry_idx on students(ministry);

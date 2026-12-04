@@ -31,7 +31,7 @@ const NAV: [string, [string, string, string][]][] = [
   ["Teaching", [["/teacher/lessons", "Lessons", "lessons"], ["/teacher/homework", "Homework", "homework"], ["/teacher/students", "Students & badges", "students"]]],
   ["Families", [["/teacher/agreements", "Agreements", "agreements"], ["/teacher/announcements", "Announcements", "announcements"], ["/teacher/messages", "Parent messages", "messages"], ["/teacher/absences", "Absences", "absences"], ["/teacher/reminders", "Reminders", "reminders"]]],
 ];
-const ADMIN_NAV: [string, [string, string, string][]] = ["Admin", [["/teacher/teachers", "Teachers", "teachers"]]];
+const ADMIN_NAV: [string, [string, string, string][]] = ["Admin", [["/teacher/teachers", "Teachers", "teachers"], ["/kids", "Kids ministry", "students"]]];
 
 /** On a day without class, check-in pages say so. */
 function ClassDayNote({ path }: { path: string }) {
@@ -126,6 +126,8 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
       if (!data.session) { router.replace("/login"); return; }
       const r = await sb().from("staff").select("role").eq("user_id", data.session.user.id).maybeSingle();
       // Before the staff table exists, every signed-in teacher keeps working as before.
+      // Kids-ministry leaders and volunteers have their own screens, without the lessons.
+      if (r.data?.role === "leader" || r.data?.role === "volunteer") { router.replace("/kids"); return; }
       setRole(r.error ? "teacher" : r.data ? r.data.role : "none");
       setEmail(data.session.user.email || "");
     });

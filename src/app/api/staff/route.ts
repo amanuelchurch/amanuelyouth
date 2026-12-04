@@ -34,10 +34,11 @@ async function lastAdmin(id: string) {
 export async function GET(req: Request) {
   const g = await guard(req); if (g.error) return g.error;
   const [{ data: rows }, users] = await Promise.all([admin().from("staff").select("*"), allUsers()]);
-  const staff = new Map(((rows || []) as Row[]).map(r => [r.user_id, r]));
+  // Kids-ministry leaders and volunteers are managed on the Volunteers page, so they show in neither list.
+  const all = (rows || []) as Row[], staff = new Map(all.filter(r => ROLES.includes(r.role)).map(r => [r.user_id, r])), kids = new Set(all.map(r => r.user_id));
   const teachers = users.filter(u => staff.has(u.id)).map(u => ({ id: u.id, email: u.email || "", ...staff.get(u.id)!, last_sign_in_at: u.last_sign_in_at || null, me: u.id === g.me.id }))
     .sort((a, b) => (a.role === b.role ? 0 : a.role === "admin" ? -1 : 1) || (a.name || a.email).localeCompare(b.name || b.email));
-  const others = users.filter(u => !staff.has(u.id)).map(u => ({ id: u.id, email: u.email || "", last_sign_in_at: u.last_sign_in_at || null }))
+  const others = users.filter(u => !kids.has(u.id)).map(u => ({ id: u.id, email: u.email || "", last_sign_in_at: u.last_sign_in_at || null }))
     .sort((a, b) => (b.last_sign_in_at || "").localeCompare(a.last_sign_in_at || ""));
   return json({ teachers, others });
 }
@@ -70,7 +71,7 @@ export async function PATCH(req: Request) {
   const body = await req.json().catch(() => ({}));
   const id = String(body.id || ""), db = admin();
   const { data: row } = await db.from("staff").select("role").eq("user_id", id).maybeSingle();
-  if (!row) return fail("That teacher isn't on the list anymore.", 404);
+  if (!row || !ROLES.includes(row.role)) return fail("That teacher isn't on the list anymore.", 404);
   if (body.password !== undefined) {
     if (badPassword(body.password)) return fail("Use a password of at least 8 characters.");
     const { error } = await db.auth.admin.updateUserById(id, { password: body.password });
@@ -92,6 +93,6 @@ export async function DELETE(req: Request) {
   if (id === g.me.id) return fail("You can't remove your own access. Ask another admin.", 409);
   if (await lastAdmin(id)) return fail("Make someone else an admin first. There has to be at least one.", 409);
   // Only the access is removed. The sign-in itself may belong to another app in this Supabase project.
-  const { error } = await admin().from("staff").delete().eq("user_id", id);
+  const { error } = await admin().from("staff").delete().eq("user_id", id).in("role", ROLES);
   return error ? fail("That didn't save. Try again.", 500) : json({ ok: true });
 }

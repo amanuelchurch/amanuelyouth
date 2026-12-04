@@ -12,6 +12,11 @@ export type Student = {
   lesson_texts?: boolean;
   /** The student's own phone, for homework reminders. Missing before the schema update. */
   student_phone?: string;
+  /** The parent's name, and the child's kids-ministry class. Missing before the schema update. */
+  parent_name?: string;
+  class_id?: string | null;
+  /** Kids-ministry children never show on the teacher screens. Missing before the schema update. */
+  ministry?: "discipleship" | "kids";
 };
 /** A homework reminder for one lesson: when the parent and the student were texted. */
 export type Reminder = { student_id: string; date: string; parent_at: string | null; student_at: string | null };
@@ -48,6 +53,8 @@ export const smsHref = (phone: string, body: string) => `sms:${phone}?&body=${en
 export type Checkin = {
   id: string; student_id: string; date: string; at: string; method: Method;
   pickup: string | null; out_at: string | null;
+  /** Kids ministry: who dropped the child off and who picked them up. Missing before the schema update. */
+  dropoff_name?: string; dropoff_phone?: string; pickup_name?: string; pickup_phone?: string;
 };
 export type Session = { date: string; secret: string; theme: string; started_at: string };
 /** One session of the discipleship course, laid out like the teacher manual. big_idea is the session's aim. */
@@ -84,6 +91,19 @@ export const loginEmail = (login: string) => { const l = login.trim().toLowerCas
 /** How to show a sign-in: the username for placeholder emails, otherwise the email. */
 export const loginName = (email: string) => email.endsWith("@" + USERNAME_DOMAIN) ? email.slice(0, -USERNAME_DOMAIN.length - 1) : email;
 export type StaffRole = "teacher" | "admin";
+/** Kids ministry: leaders run it and add volunteers; volunteers check children in and out. Admins can do both. */
+export type KidsRole = "admin" | "leader" | "volunteer";
+export const KIDS_ROLES: Record<KidsRole, string> = { admin: "Admin", leader: "Leader", volunteer: "Volunteer" };
+export const isKidsRole = (r: unknown): r is KidsRole => r === "admin" || r === "leader" || r === "volunteer";
+/** A volunteer's ID is their username; the PIN is their password. */
+export const newVolunteerId = () => "V" + String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000));
+export const newPin = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
+export type KidsClass = { id: string; name: string; ages: string; room: string; sort: number };
+/** Which volunteers serve in a class on a Sunday. */
+export type KidsShift = { date: string; class_id: string; volunteers: string[]; starts: string; ends: string; note: string };
+/** An elementary child as the kids screens see them. */
+export type KidsChild = Pick<Student, "id" | "name" | "note" | "parent_phone" | "visitor"> & { parent_name: string; class_id: string | null };
+export type KidsCheckin = Pick<Checkin, "id" | "student_id" | "date" | "at" | "out_at" | "pickup"> & { dropoff_name: string; dropoff_phone: string; pickup_name: string; pickup_phone: string };
 
 export type NoteKind = "note" | "incident" | "follow-up";
 export const NOTE_KINDS: Record<NoteKind, string> = { note: "Teacher note", incident: "Incident report", "follow-up": "Follow-up" };

@@ -58,76 +58,140 @@ function Lesson() {
   const back = fromBadge ? <Link className="linkbtn" href={`/b/${fromBadge}`}>← Back to the badge</Link> : null;
   const toMenu = <button className="linkbtn" style={{ alignSelf: "flex-start" }} onClick={() => setMode("menu")}>← Back to the lesson</button>;
 
+  // The activities, shown as the to-do list. `done` is set only for the ones whose progress is saved.
+  const todo: { key: Mode; ico: string; title: string; sub: string; st: string; done?: boolean }[] = !L ? [] : [
+    ...(L.review.length > 0 ? [{ key: "answers" as Mode, ico: "📝", title: "Workbook questions", sub: `${L.review.length} questions · answer and submit`,
+      st: { none: "Start", started: "Keep going", submitted: "Submitted ✓", reviewed: "Reviewed ✓" }[answerStatus(p)], done: !["none", "started"].includes(answerStatus(p)) }] : []),
+    { key: "verse", ico: "📖", title: "Memory verse", sub: L.verse_ref, st: p?.verse_done ? "Learned ✓" : "Play", done: !!p?.verse_done },
+    ...(L.match.length >= 2 ? [{ key: "match" as Mode, ico: "🔗", title: "Match it up", sub: "Link each heading to its summary", st: "Play" }] : []),
+    ...(hasMap(L.session_no) ? [{ key: "map" as Mode, ico: "🗺️", title: "Lesson map", sub: "The big ideas, drawn out", st: "Look" }] : []),
+    { key: "notes", ico: "✏️", title: "My notes", sub: "What stood out to you",
+      st: p?.reflection_reviewed_at && p.reflection_comment?.trim() ? "Reply 💬" : p?.reflection_reviewed_at ? "Read ✓" : p?.reflection ? "Saved ✓" : "Write", done: !!p?.reflection },
+  ];
+  const tracked = todo.filter(t => t.done !== undefined), doneCount = tracked.filter(t => t.done).length;
+  const menu = !!(me && L && g && mode === "menu");
+  const tabs = !L ? [] : ([["today", "Today"], ["todo", "To-do"], ...(L.scriptures.length ? [["scriptures", "Scriptures"]] : []), ...(me && me.past.length > 1 ? [["lessons", "All lessons"]] : []), ["badges", "Badges"]] as [string, string][]);
+
   return (
-    <div className="wrap">
-      <header className="top">
-        <div className="brand"><Logo size={30} /><div><b style={{ fontSize: "1.1rem" }}>Shepherd Check-In</b></div></div>
-        {me && !fromParent && <span className="who-out">{firstName(me.student.name)} · <button className="linkbtn" onClick={signOut}>Sign out</button></span>}
+    <div className="dash">
+      <header className="dash-bar">
+        <div className="dash-bar-in">
+          <div className="brand"><Logo size={30} /><b>Shepherd Check-In</b></div>
+          {me && (
+            <div className="dash-user">
+              <span className="dash-av" aria-hidden>{me.student.name.split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase()}</span>
+              <span className="dash-name">{firstName(me.student.name)}</span>
+              {!fromParent && <button className="linkbtn" onClick={signOut}>Sign out</button>}
+            </div>
+          )}
+        </div>
+        {menu && (
+          <nav className="dash-tabs" aria-label="Lesson sections">
+            {tabs.map(([id, label], i) => <a key={id} href={`#${id}`} aria-current={i === 0 ? "page" : undefined}>{label}</a>)}
+          </nav>
+        )}
       </header>
-      <div className="phone-stage"><div className={`phone ${mode === "match" ? "wide" : ""}`}>
-        {err && !me && <div className="done"><h1>Hmm, we can't open your lesson</h1><p className="muted">{err}</p>{back ?? <Link className="btn" href="/#signin">Sign in with your badge code</Link>}</div>}
-        {!err && !me && <p className="muted">Loading your lesson…</p>}
-        {me && !L && <div className="done"><h1>No lesson yet this week</h1><p className="muted">Your teacher hasn't posted it. Check back soon!</p>{back}</div>}
-        {me && L && g && mode === "menu" && (
+
+      <main className="dash-main">
+        {menu && me && L && (
           <>
             {back}
             {!me.current && <div className="past-note"><span>You're looking at an earlier lesson.</span><button className="linkbtn" onClick={() => setDate(null)}>Back to this week's lesson</button></div>}
-            <div className="lhero g-disc">
-              <span className="eyebrow">{[L.unit, sessionLabel(L)].filter(Boolean).join(" · ")}</span>
-              <h1>{L.title}</h1>
-              {L.subtitle && <p className="muted">{L.subtitle}</p>}
-              {L.big_idea && <p><strong>Aim.</strong> {L.big_idea}</p>}
-            </div>
-            {!!me.feedback?.length && (
-              <section className="panel stack feedback" style={{ gap: 10 }} aria-label="From your teacher">
-                <h2>💬 From your teacher</h2>
-                {me.feedback.map(f => (
-                  <div key={f.date} className="fb-item">
-                    <span className="eyebrow">{f.session_no ? `Session ${f.session_no}` : prettyDate(f.date)}{f.title ? ` · ${f.title}` : ""}</span>
-                    {f.answers && <p><b>On your answers:</b> {f.answers}</p>}
-                    {f.reflection && <p><b>On your notes:</b> {f.reflection}</p>}
-                    {!!f.reread?.length && <p><b>📖 Read again:</b> {f.reread.join(" · ")}</p>}
-                    {f.date !== L.date && <button className="linkbtn" style={{ alignSelf: "flex-start" }} onClick={() => setDate(me.past[0]?.date === f.date ? null : f.date)}>Open this lesson</button>}
+            <div className="dash-grid">
+              <section id="today" className="dc dc-hero">
+                <div className="dc-head"><h2>This week's lesson</h2><span className="muted small">{[L.unit, sessionLabel(L)].filter(Boolean).join(" · ")}</span></div>
+                <div className="dc-body">
+                  <h1>{L.title}</h1>
+                  {L.subtitle && <p className="muted">{L.subtitle}</p>}
+                  {L.big_idea && <p className="dash-aim"><strong>Aim.</strong> {L.big_idea}</p>}
+                  <div className="dash-stats">
+                    <div><small>Activities done</small><b>{doneCount}<span> / {tracked.length}</span></b></div>
+                    <div><small>Week streak</small><b>{me.streak} 🔥</b></div>
+                    <div><small>Badges</small><b>{me.badges.filter(b => b.on).length}<span> / {me.badges.length}</span></b></div>
                   </div>
-                ))}
+                  <div className="dash-meter" role="progressbar" aria-label="Activities done" aria-valuemin={0} aria-valuemax={tracked.length} aria-valuenow={doneCount}>
+                    <span style={{ width: `${tracked.length ? (doneCount / tracked.length) * 100 : 0}%` }} />
+                  </div>
+                </div>
               </section>
-            )}
-            <div className="acts-list">
-              {L.review.length > 0 && <button className="act" onClick={() => setMode("answers")}><span className="ico">📝</span><span className="txt"><b>Workbook questions</b><small>{L.review.length} questions · answer and submit</small></span><span className={`st ${answerStatus(p) === "none" || answerStatus(p) === "started" ? "" : "ok"}`}>{{ none: "Start", started: "Keep going", submitted: "Submitted ✓", reviewed: "Reviewed ✓" }[answerStatus(p)]}</span></button>}
-              <button className="act" onClick={() => setMode("verse")}><span className="ico">📖</span><span className="txt"><b>Memory verse</b><small>{L.verse_ref}</small></span><span className={`st ${p?.verse_done ? "ok" : ""}`}>{p?.verse_done ? "Learned ✓" : "Play"}</span></button>
-              {L.match.length >= 2 && <button className="act" onClick={() => setMode("match")}><span className="ico">🔗</span><span className="txt"><b>Match it up</b><small>Link each heading to its summary</small></span><span className="st">Play</span></button>}
-              {hasMap(L.session_no) && <button className="act" onClick={() => setMode("map")}><span className="ico">🗺️</span><span className="txt"><b>Lesson map</b><small>The big ideas, drawn out</small></span><span className="st">Look</span></button>}
-              <button className="act" onClick={() => setMode("notes")}><span className="ico">✏️</span><span className="txt"><b>My notes</b><small>What stood out to you</small></span><span className={`st ${p?.reflection ? "ok" : ""}`}>{p?.reflection_reviewed_at && p.reflection_comment?.trim() ? "Reply 💬" : p?.reflection_reviewed_at ? "Read ✓" : p?.reflection ? "Saved ✓" : "Write"}</span></button>
-            </div>
-            <HowToVideo />
-            {me.past.length > 1 && (
-              <section className="panel stack" style={{ gap: 8 }}>
-                <h2>All lessons</h2>
-                <p className="muted small">Open any session to answer its questions, learn its verse or look at its map.</p>
-                <div className="past-list">
-                  {me.past.map((x, i) => (
-                    <button key={x.date} className="past-item" aria-current={x.date === L.date ? "page" : undefined} onClick={() => setDate(i === 0 ? null : x.date)}>
-                      <b>{sessionLabel(x)} · {x.title}</b><small>{i === 0 ? "This week" : prettyDate(x.date)}</small>
+
+              <section id="todo" className="dc dc-todo">
+                <div className="dc-head"><h2>Your to-do</h2><span className="muted small">{todo.length} activities</span></div>
+                <div className="todo-list">
+                  {todo.map(t => (
+                    <button key={t.key} className={`todo-row ${t.done ? "is-done" : ""}`} onClick={() => setMode(t.key)}>
+                      <span className="todo-ico" aria-hidden>{t.ico}</span>
+                      <span className="todo-txt"><b>{t.title}</b><small>{t.sub}</small></span>
+                      <span className="todo-st">{t.st}</span>
+                      <span className="todo-chev" aria-hidden>›</span>
                     </button>
                   ))}
                 </div>
               </section>
-            )}
-            {L.objectives.length > 0 && <section className="panel stack" style={{ gap: 8 }}><h2>You should leave holding</h2><ol className="sess-list">{L.objectives.map((x, i) => <li key={i}>{x}</li>)}</ol></section>}
-            {L.scriptures.length > 0 && (
-              <section className="panel stack" style={{ gap: 12 }}>
-                <h2>Key Scriptures</h2>
-                {L.scriptures.map((x, i) => <div key={i} className="scripture"><b>{x.ref}</b>{x.text && <p>{x.text}</p>}</div>)}
+
+              <section className="dc dc-teacher" aria-label="From your teacher">
+                <div className="dc-head"><h2>💬 From your teacher</h2></div>
+                {me.feedback?.length ? (
+                  <div className="dc-body stack" style={{ gap: 10 }}>
+                    {me.feedback.map(f => (
+                      <div key={f.date} className="fb-item">
+                        <span className="eyebrow">{f.session_no ? `Session ${f.session_no}` : prettyDate(f.date)}{f.title ? ` · ${f.title}` : ""}</span>
+                        {f.answers && <p><b>On your answers:</b> {f.answers}</p>}
+                        {f.reflection && <p><b>On your notes:</b> {f.reflection}</p>}
+                        {!!f.reread?.length && <p><b>📖 Read again:</b> {f.reread.join(" · ")}</p>}
+                        {f.date !== L.date && <button className="linkbtn" style={{ alignSelf: "flex-start" }} onClick={() => setDate(me.past[0]?.date === f.date ? null : f.date)}>Open this lesson</button>}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="dc-empty"><EmptyHills /><p className="muted small">Nothing new from your teacher yet. When they read your answers or notes, it shows up here.</p></div>
+                )}
               </section>
-            )}
-            {L.discussion.length > 0 && <section className="panel stack" style={{ gap: 8 }}><h2>For discussion</h2><ol className="sess-list">{L.discussion.map((x, i) => <li key={i}>{x}</li>)}</ol></section>}
-            {!fromParent && <p className="muted small" style={{ textAlign: "center" }}>On a shared computer, tap <b>Sign out</b> at the top when you're done.</p>}
-            <section>
-              <h2 style={{ fontSize: "1.1rem", marginBottom: 8 }}>{firstName(me.student.name)}'s badges</h2>
-              <div className="bdgs">{me.badges.map(b => <div key={b.name} className={`bdg ${b.on ? "on" : ""}`}><span>{b.on ? "🏅" : "🔒"}</span><b>{b.name}</b><small>{b.desc}</small></div>)}</div>
-            </section>
+
+              <div className="dc-video"><HowToVideo /></div>
+
+              {L.scriptures.length > 0 && (
+                <section id="scriptures" className="dc dc-scrip">
+                  <div className="dc-head"><h2>Key Scriptures</h2><span className="muted small">{L.scriptures.length} passages</span></div>
+                  <div className="dc-body stack" style={{ gap: 12 }}>
+                    {L.scriptures.map((x, i) => <div key={i} className="scripture"><b>{x.ref}</b>{x.text && <p>{x.text}</p>}</div>)}
+                  </div>
+                </section>
+              )}
+
+              <div className="dc-side">
+                {me.past.length > 1 && (
+                  <section id="lessons" className="dc">
+                    <div className="dc-head"><h2>All lessons</h2></div>
+                    <div className="dc-body stack" style={{ gap: 8 }}>
+                      <p className="muted small">Open any session to answer its questions, learn its verse or look at its map.</p>
+                      <div className="past-list">
+                        {me.past.map((x, i) => (
+                          <button key={x.date} className="past-item" aria-current={x.date === L.date ? "page" : undefined} onClick={() => setDate(i === 0 ? null : x.date)}>
+                            <b>{sessionLabel(x)} · {x.title}</b><small>{i === 0 ? "This week" : prettyDate(x.date)}</small>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </section>
+                )}
+                <section id="badges" className="dc">
+                  <div className="dc-head"><h2>{firstName(me.student.name)}'s badges</h2></div>
+                  <div className="dc-body"><div className="bdgs">{me.badges.map(b => <div key={b.name} className={`bdg ${b.on ? "on" : ""}`}><span>{b.on ? "🏅" : "🔒"}</span><b>{b.name}</b><small>{b.desc}</small></div>)}</div></div>
+                </section>
+              </div>
+
+              {L.objectives.length > 0 && <section className="dc dc-hold"><div className="dc-head"><h2>You should leave holding</h2></div><div className="dc-body"><ol className="sess-list">{L.objectives.map((x, i) => <li key={i}>{x}</li>)}</ol></div></section>}
+              {L.discussion.length > 0 && <section className="dc dc-disc"><div className="dc-head"><h2>For discussion</h2></div><div className="dc-body"><ol className="sess-list">{L.discussion.map((x, i) => <li key={i}>{x}</li>)}</ol></div></section>}
+            </div>
+            {!fromParent && <p className="muted small dash-hint">On a shared computer, tap <b>Sign out</b> at the top when you're done.</p>}
           </>
         )}
+
+        {!menu && <div className={`dash-sheet ${mode === "match" ? "wide" : ""}`}><div className="phone">
+        {err && !me && <div className="done"><h1>Hmm, we can't open your lesson</h1><p className="muted">{err}</p>{back ?? <Link className="btn" href="/#signin">Sign in with your badge code</Link>}</div>}
+        {!err && !me && <p className="muted">Loading your lesson…</p>}
+        {me && !L && <div className="done"><h1>No lesson yet this week</h1><p className="muted">Your teacher hasn't posted it. Check back soon!</p>{back}</div>}
         {me && L && g && mode === "verse" && <VerseGame text={L.verse_text} reference={L.verse_ref} grp={g} name={me.student.name} toMenu={toMenu} onDone={() => save({ verseDone: true })} />}
         {me && L && mode === "match" && <MatchGame pairs={L.match} name={me.student.name} toMenu={toMenu} />}
         {me && L && mode === "answers" && <Answers questions={L.review} progress={p ?? null} modelAnswers={me.modelAnswers} scriptures={L.scriptures} onMap={hasMap(L.session_no) ? () => setMode("map") : undefined} toMenu={toMenu} save={save} />}
@@ -141,9 +205,36 @@ function Lesson() {
         )}
         {me && L && mode === "notes" && <Notes progress={p ?? null} toMenu={toMenu} onSave={reflection => save({ reflection })} />}
         {err && me && <p className="err">{err}</p>}
-      </div></div>
+        </div></div>}
+        {menu && err && <p className="err">{err}</p>}
+      </main>
+      <Scenery />
       <Footer />
     </div>
+  );
+}
+
+/** Rolling hills and pines along the bottom of the page. */
+function Scenery() {
+  return (
+    <svg className="dash-scenery" viewBox="0 0 1440 220" preserveAspectRatio="xMidYMax slice" aria-hidden>
+      <path className="h1" d="M0 150 C 220 90 420 110 640 140 S 1100 80 1440 120 V220 H0Z" />
+      {[[90, 120, 1], [150, 132, .8], [1250, 100, 1.1], [1320, 118, .85], [1380, 108, 1]].map(([x, y, s], i) => (
+        <path key={i} className="tree" transform={`translate(${x} ${y}) scale(${s})`} d="M0 -70 L22 -30 H12 L30 0 H-30 L-12 -30 H-22Z M-4 0 H4 V12 H-4Z" />
+      ))}
+      <path className="h2" d="M0 185 C 260 150 520 165 760 182 S 1180 150 1440 170 V220 H0Z" />
+    </svg>
+  );
+}
+
+/** A small sun-over-hills picture for empty cards. */
+function EmptyHills() {
+  return (
+    <svg className="dc-empty-art" viewBox="0 0 160 70" aria-hidden>
+      <circle cx="80" cy="30" r="14" className="sun" />
+      <path d="M0 60 C 30 40 55 44 80 54 S 130 40 160 52 V70 H0Z" className="hill" />
+      <path d="M20 60 L30 42 L40 60Z M120 58 L128 44 L136 58Z" className="pine" />
+    </svg>
   );
 }
 

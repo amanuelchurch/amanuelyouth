@@ -1032,3 +1032,188 @@ footer em { font-family: var(--f-display); font-style: normal; font-weight: 600;
 .answer-mark .linkbtn { align-self: flex-start }
 .review-sum { border: 2px solid color-mix(in srgb, var(--accent) 40%, var(--line)) }
 .app .panel.later { border: 1px solid var(--ws-alert-line); background: var(--ws-alert-bg) }
+
+/* Student lesson page as a dashboard: a white bar with section tabs over a sky-blue page, white cards in a grid,
+   hills and pines along the bottom. Activities open in a white sheet on the same page. */
+.dash {
+  --sky: #CDE6F7; --sky-2: #E6F3FC; --hill-1: #9FD3A8; --hill-2: #6DBB84; --pine: #3E8E62; --card-line: #D3DEE8;
+  position: relative; min-height: 100vh; display: flex; flex-direction: column; overflow-x: clip;
+  background: linear-gradient(180deg, var(--sky-2), var(--sky) 420px);
+}
+@media (prefers-color-scheme: dark) {
+  .dash { --sky: #0E1C2C; --sky-2: #13263A; --hill-1: #17402F; --hill-2: #123527; --pine: #1E5A40; --card-line: #26393D }
+}
+.dash-bar { position: sticky; top: 0; z-index: 20; background: var(--surface); border-bottom: 1px solid var(--card-line); box-shadow: 0 2px 6px rgba(21, 35, 58, .06) }
+.dash-bar-in, .dash-tabs, .dash-main { width: min(100%, 1240px); margin: 0 auto; padding-inline: max(16px, env(safe-area-inset-left, 0px)) }
+.dash-bar-in { display: flex; align-items: center; gap: 12px; min-height: 58px }
+.dash-bar .brand b { font-size: 1.15rem }
+.dash-user { display: flex; align-items: center; gap: 8px; font-size: .9rem }
+.dash-av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: .8rem; letter-spacing: .02em }
+.dash-name { font-weight: 700 }
+.dash-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--card-line) }
+.dash-tabs a { flex: none; padding: 11px 12px 9px; border-bottom: 3px solid transparent; color: var(--muted); font-weight: 700; font-size: .9rem; text-decoration: none }
+.dash-tabs a:hover { color: var(--ink) }
+.dash-tabs a[aria-current="page"] { color: var(--accent-text); border-bottom-color: var(--accent) }
+.dash-main { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; gap: 14px; padding-block: 20px 140px }
+.dash-main [id] { scroll-margin-top: 120px }
+.dash-hint { text-align: center }
+
+.dash-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "todo" "teacher" "video" "scrip" "hold" "disc" "side" }
+@media (min-width: 720px) {
+  .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "hero hero" "todo todo" "teacher video" "scrip scrip" "hold disc" "side side" }
+}
+@media (min-width: 1040px) {
+  .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(300px, .95fr); grid-template-rows: auto auto auto auto 1fr; align-items: start;
+    grid-template-areas: "hero hero todo" "teacher video todo" "scrip scrip side" "hold disc side" ". . side" }
+}
+.dc-hero { grid-area: hero } .dc-todo { grid-area: todo } .dc-teacher { grid-area: teacher } .dc-video { grid-area: video }
+.dc-scrip { grid-area: scrip } .dc-hold { grid-area: hold } .dc-disc { grid-area: disc } .dc-side { grid-area: side; display: flex; flex-direction: column; gap: 16px }
+@media (min-width: 720px) { .dc-hold:only-of-type { grid-column: 1 / -1 } }
+
+.dc { background: var(--surface); border: 1px solid var(--card-line); border-radius: 12px; box-shadow: 0 1px 3px rgba(21, 35, 58, .06); min-width: 0; overflow: hidden }
+.dc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--card-line) }
+.dc-head h2 { font-size: 1rem; font-weight: 800 }
+.dc-body { padding: 16px }
+.dc-hero .dc-body { display: flex; flex-direction: column; gap: 8px; padding: 20px }
+.dc-hero h1 { font-size: clamp(1.6rem, 3.4vw, 2.2rem) }
+.dash-aim { max-width: 62ch }
+.dash-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px }
+.dash-stats div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--soft) }
+.dash-stats small { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted) }
+.dash-stats b { font-family: var(--f-display); font-size: 1.5rem; font-weight: 900; line-height: 1.1 }
+.dash-stats b span { font-size: 1rem; color: var(--muted); font-weight: 700 }
+.dash-meter { height: 8px; border-radius: 99px; background: var(--soft); overflow: hidden; margin-top: 4px }
+.dash-meter span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width .4s ease }
+
+.todo-list { display: flex; flex-direction: column }
+.todo-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--card-line); background: none; text-align: left; cursor: pointer; transition: background .15s }
+.todo-row:last-child { border-bottom: 0 }
+.todo-row:hover { background: color-mix(in srgb, var(--accent) 7%, var(--surface)) }
+.todo-ico { flex: none; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 1.2rem; background: color-mix(in srgb, var(--accent) 12%, var(--surface)) }
+.todo-row.is-done .todo-ico { background: color-mix(in srgb, var(--ok) 16%, var(--surface)) }
+.todo-txt { flex: 1; min-width: 0; display: flex; flex-direction: column }
+.todo-txt b { font-size: .95rem } .todo-txt small { color: var(--muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.todo-st { flex: none; font-size: .8rem; font-weight: 800; color: var(--accent-text) }
+.todo-row.is-done .todo-st { color: var(--ok) }
+.todo-chev { flex: none; color: var(--muted); font-size: 1.4rem; line-height: 1 }
+
+.dc-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 20px 22px; text-align: center }
+.dc-empty-art { width: 150px; height: auto }
+.dc-empty-art .sun { fill: var(--sun) } .dc-empty-art .hill { fill: var(--hill-1) } .dc-empty-art .pine { fill: var(--pine) }
+.dc-video .howto { border: 1px solid var(--card-line); border-radius: 12px; box-shadow: 0 1px 3px rgba(21, 35, 58, .06); padding: 14px 16px; height: 100% }
+.dash .past-item { border-width: 1px }
+
+.dash-sheet { width: min(100%, 520px); margin: 0 auto; background: var(--surface); border: 1px solid var(--card-line); border-radius: 16px; box-shadow: 0 1px 3px rgba(21, 35, 58, .06); padding: 8px clamp(16px, 4vw, 28px) 20px }
+.dash-sheet.wide { width: min(100%, 860px) }
+.dash-sheet .phone { width: 100% }
+
+.dash-scenery { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 220px; pointer-events: none; z-index: 0 }
+.dash-scenery .h1 { fill: var(--hill-1) } .dash-scenery .h2 { fill: var(--hill-2) } .dash-scenery .tree { fill: var(--pine) }
+.dash > footer { position: relative; z-index: 1; margin: 0; padding: 0 16px 18px; color: color-mix(in srgb, var(--ink) 80%, transparent) }
+
+/* Kids ministry: check-in desk, schedule, classes and volunteers, on the dashboard shell */
+.kd .dash-main { padding-bottom: 40px }
+.kd .dash-main h1 { font-size: clamp(1.5rem, 3.2vw, 2rem) }
+.kd-who { display: flex; flex-direction: column; line-height: 1.15 } .kd-who small { font-size: .74rem }
+@media (max-width: 560px) { .kd-who { display: none } }
+.kd-hero .dc-body { display: flex; flex-direction: column; gap: 6px; padding: 20px }
+.kd-hero-in { flex-direction: row !important; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px !important }
+.kd-hero-in > div:first-child { flex: 1 1 320px }
+.kd-stats { flex: 0 1 380px; margin: 0 }
+.kd-stats span { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted) }
+.kd-wrap { flex-wrap: wrap }
+
+.kd-tools { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 16px 0 }
+.kd-search { position: relative; flex: 1 1 260px; display: flex; align-items: center }
+.kd-search svg { position: absolute; left: 13px; color: var(--muted); pointer-events: none }
+.kd-search .input { padding: 12px 14px 12px 40px; font-size: 1rem }
+.kd-cls { flex: 0 1 200px; width: auto }
+.kd-pills { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 16px }
+.kd-pills button { border: 1px solid var(--card-line); background: var(--surface); color: var(--muted); font-weight: 700; font-size: .85rem; padding: 6px 13px; border-radius: 999px; cursor: pointer }
+.kd-pills button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) }
+
+.kd-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--card-line) }
+.kd-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--card-line); box-shadow: inset 4px 0 0 transparent }
+.kd-row:last-child { border-bottom: 0 }
+.kd-row.is-here { box-shadow: inset 4px 0 0 var(--ok); background: color-mix(in srgb, var(--ok) 5%, var(--surface)) }
+.kd-row.is-out { opacity: .72 }
+.kd-av { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .85rem; background: color-mix(in srgb, var(--elem) 16%, var(--surface)); color: var(--elem-ink) }
+.kd-row.is-here .kd-av { background: color-mix(in srgb, var(--ok) 18%, var(--surface)); color: var(--ok) }
+.kd-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px }
+.kd-name { display: flex; align-items: center; flex-wrap: wrap; gap: 6px } .kd-name b { font-size: 1rem }
+.kd-note { --c: var(--bad); max-width: 260px; overflow: hidden; text-overflow: ellipsis }
+.kd-trail { color: var(--ok); font-weight: 600 } .kd-row.is-out .kd-trail { color: var(--muted) }
+.kd-info a { color: inherit }
+.kd-act { flex: none; display: flex; align-items: center; gap: 8px }
+.kd-act .btn { min-width: 112px }
+.kd-outbtn { background: var(--ink); color: var(--surface) }
+.kd-code { font-family: var(--f-display); font-weight: 900; font-size: 1.05rem; letter-spacing: .08em; padding: 4px 10px; border-radius: 8px; border: 2px dashed var(--elem); color: var(--elem-ink) }
+.kd-empty { padding: 22px 16px; text-align: center; list-style: none }
+@media (max-width: 620px) {
+  .kd-row { flex-wrap: wrap }
+  .kd-act { width: 100%; padding-left: 54px }
+  .kd-act .btn { flex: 1 }
+}
+
+.kd-scrim { position: fixed; inset: 0; z-index: 50; background: rgba(13, 26, 28, .45); display: grid; place-items: center; padding: 16px; animation: kd-fade .15s ease }
+.kd-sheet { width: min(100%, 520px); max-height: calc(100dvh - 32px); overflow: auto; background: var(--surface); border-radius: 16px; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); padding: 18px 20px 20px; animation: kd-rise .2s ease }
+.kd-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px }
+.kd-sheet-head h2 { font-size: 1.25rem }
+.kd-x { border: 0; background: var(--soft); color: var(--muted); width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-size: .95rem }
+@media (max-width: 560px) { .kd-scrim { place-items: end stretch; padding: 0 } .kd-sheet { width: 100%; border-radius: 18px 18px 0 0; max-height: 92dvh } }
+@keyframes kd-fade { from { opacity: 0 } } @keyframes kd-rise { from { transform: translateY(16px); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .kd-scrim, .kd-sheet { animation: none } }
+.kd-form { display: flex; flex-direction: column; gap: 14px }
+.kd-form .input { font-size: 1rem; padding: 12px 13px }
+.kd-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px }
+.kd-three { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.kd-three .field:last-child { grid-column: 1 / -1 }
+.kd-check { display: flex; align-items: center; gap: 8px; font-size: .9rem; cursor: pointer } .kd-check input { width: 18px; height: 18px; accent-color: var(--accent) }
+.kd-alert { margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--bad) 10%, var(--surface)); color: var(--bad); font-weight: 700 }
+.kd-done { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 6px 0 4px }
+.kd-bigcode { font-family: var(--f-display); font-size: 4rem; font-weight: 900; letter-spacing: .18em; line-height: 1; padding: 14px 26px 14px 38px; border: 3px dashed var(--elem); border-radius: 16px; color: var(--elem-ink) }
+.kd-codein { font-family: var(--f-display); font-size: 1.8rem !important; font-weight: 900; letter-spacing: .4em; text-align: center; max-width: 180px }
+
+.kd-mine { list-style: none; margin: 0; padding: 0 }
+.kd-mine li { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--card-line) } .kd-mine li:last-child { border-bottom: 0 }
+.kd-mine li.is-today { background: color-mix(in srgb, var(--accent) 7%, var(--surface)) }
+.kd-mine-date { flex: none; width: 58px; display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: 10px; border: 1px solid var(--card-line); background: var(--soft); cursor: pointer; color: inherit }
+.kd-mine-date b { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--accent-text) } .kd-mine-date span { font-weight: 800; font-size: .9rem }
+.kd-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; padding: 16px }
+.kd-cards:not(section .kd-cards) { padding: 0; align-items: start }
+.kd-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--surface); min-width: 0; margin: 0 }
+.kd-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px } .kd-card h3 { font-size: 1.1rem }
+.kd-room { flex: none; font-size: .78rem; font-weight: 800; padding: 3px 9px; border-radius: 8px; background: var(--soft); color: var(--accent-text) }
+.kd-people { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px }
+.kd-people li { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: .92rem; flex-wrap: wrap }
+.kd-people li a { margin-left: auto }
+.kd-people li.is-me { color: var(--accent-text) }
+.dash-av.sm { width: 26px; height: 26px; font-size: .72rem }
+.kd-gap { margin: 4px 0 0; padding: 8px 10px; border-radius: 8px; border: 1px dashed color-mix(in srgb, var(--warn) 60%, var(--card-line)); color: var(--warn); font-weight: 700; font-size: .85rem }
+.kd-edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; padding: 16px }
+.kd-edit legend { padding: 0 4px }
+.kd-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px }
+.kd-pick button { border: 1px solid var(--card-line); background: var(--soft); color: var(--ink); font-weight: 600; font-size: .85rem; padding: 6px 11px; border-radius: 999px; cursor: pointer }
+.kd-pick button.busy { opacity: .55 }
+.kd-pick button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); opacity: 1 }
+.kd-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--card-line); background: var(--soft) }
+
+.kd-classrows { display: flex; flex-direction: column; gap: 10px }
+.kd-classrow { display: grid; grid-template-columns: 2fr 1.4fr 1fr auto; gap: 10px; align-items: end }
+@media (max-width: 640px) { .kd-classrow { grid-template-columns: 1fr 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--card-line) } .kd-classrow .field:first-child { grid-column: 1 / -1 } }
+.kd-roster { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column }
+.kd-roster li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0 8px 10px; border-top: 1px solid var(--card-line); box-shadow: inset 3px 0 0 transparent }
+.kd-roster li.is-here { box-shadow: inset 3px 0 0 var(--ok) } .kd-roster li.is-here > span:last-child { color: var(--ok); font-weight: 700 }
+.kd-roster li.is-out > span:last-child { color: var(--muted) }
+.kd-roster a { color: inherit }
+
+.kd-addvol { display: grid; grid-template-columns: 2fr 1.4fr auto auto; gap: 10px; align-items: end }
+.kd-addvol:not(:has(#vr)) { grid-template-columns: 2fr 1.4fr auto }
+@media (max-width: 640px) { .kd-addvol, .kd-addvol:not(:has(#vr)) { grid-template-columns: 1fr } }
+.kd-cred { border: 2px solid var(--sun) }
+.kd-cred .dc-body { display: flex; flex-direction: column; gap: 10px }
+.kd-cred-codes { display: flex; flex-wrap: wrap; gap: 12px }
+.kd-cred-codes div { display: flex; flex-direction: column; padding: 10px 18px; border-radius: 12px; background: var(--soft); min-width: 150px }
+.kd-cred-codes span { font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted) }
+.kd-cred-codes b { font-family: var(--f-display); font-size: 2rem; font-weight: 900; letter-spacing: .12em }
+.kd-id { font-size: .9rem !important; font-weight: 700; color: var(--ink) !important }

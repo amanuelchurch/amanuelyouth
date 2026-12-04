@@ -25,7 +25,7 @@ export default function Login() {
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
     const { error } = await sb().auth.signInWithPassword({ email: loginEmail(email), password });
-    if (error) { setBusy(false); setErr("That username or email and password don't match. Ask your admin to check your teacher account."); }
+    if (error) { setBusy(false); setErr("Those sign-in details don't match. Check your username or volunteer ID and your password or PIN, or ask your leader."); }
     else router.replace("/teacher");
   }
 
@@ -53,21 +53,21 @@ export default function Login() {
           <div className="auth-card-head">
             <Logo size={52} />
             <h2>Welcome back</h2>
-            <p className="muted">Sign in with your teacher account.</p>
+            <p className="muted">Teachers and kids ministry volunteers sign in here.</p>
           </div>
 
           <div className="auth-field">
-            <label htmlFor="em">Username or email</label>
+            <label htmlFor="em">Username, email or volunteer ID</label>
             <div className="auth-input">
               <Icon name="mail" />
-              <input id="em" type="text" required autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="hana or you@church.org" value={email} onChange={e => setEmail(e.target.value)} />
+              <input id="em" type="text" required autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="hana, you@church.org or V1234" value={email} onChange={e => setEmail(e.target.value)} />
             </div>
           </div>
           <div className="auth-field">
-            <label htmlFor="pw">Password</label>
+            <label htmlFor="pw">Password or PIN</label>
             <div className="auth-input">
               <Icon name="lock" />
-              <input id="pw" type={show ? "text" : "password"} required autoComplete="current-password" placeholder="Your password" value={password} onChange={e => setPassword(e.target.value)} />
+              <input id="pw" type={show ? "text" : "password"} required autoComplete="current-password" placeholder="Your password or PIN" value={password} onChange={e => setPassword(e.target.value)} />
               <button type="button" className="auth-eye" onClick={() => setShow(s => !s)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}><Icon name={show ? "eyeoff" : "eye"} /></button>
             </div>
           </div>

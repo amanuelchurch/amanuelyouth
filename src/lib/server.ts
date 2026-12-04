@@ -1,7 +1,7 @@
 // Server-only helpers: the Supabase service client, signed tokens, and shared queries.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { NOT_CLASS_DAY, badgesFor, dayKey, isClassDay, pickupCode, streak, type Lesson, type Method, type Student } from "./shared";
+import { NOT_CLASS_DAY, badgesFor, dayKey, isClassDay, isKidsRole, pickupCode, streak, type KidsRole, type Lesson, type Method, type Student } from "./shared";
 import { chaptersIn, pairsFor } from "./summaries";
 
 let client: SupabaseClient | null = null;
@@ -54,7 +54,18 @@ export async function staffFrom(req: Request): Promise<{ id: string; email: stri
   const { data } = await admin().auth.getUser(token);
   if (!data.user) return null;
   const { data: row } = await admin().from("staff").select("role").eq("user_id", data.user.id).maybeSingle();
-  return row ? { id: data.user.id, email: data.user.email || "", role: row.role } : null;
+  // Kids-ministry leaders and volunteers are on the staff list too, but aren't teachers.
+  return row && (row.role === "teacher" || row.role === "admin") ? { id: data.user.id, email: data.user.email || "", role: row.role } : null;
+}
+
+/** The signed-in kids-ministry leader or volunteer (or admin) making this request. */
+export async function kidsStaffFrom(req: Request): Promise<{ id: string; role: KidsRole; name: string; volunteer_id: string | null } | null> {
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+  const { data } = await admin().auth.getUser(token);
+  if (!data.user) return null;
+  const { data: row } = await admin().from("staff").select("role, name, volunteer_id").eq("user_id", data.user.id).maybeSingle();
+  return row && isKidsRole(row.role) ? { id: data.user.id, role: row.role, name: row.name || "", volunteer_id: row.volunteer_id ?? null } : null;
 }
 
 export const json = (data: unknown, status = 200) => Response.json(data, { status });
@@ -119,10 +130,10 @@ export function noteMiss(req: Request) {
 }
 export const TOO_MANY = "Too many wrong codes. Wait 15 minutes, then try again.";
 
-export async function checkIn(student: Student, method: Method, date = dayKey()) {
+export async function checkIn(student: Student, method: Method, date = dayKey(), extra: Record<string, string> = {}) {
   if (!isClassDay(date)) throw new Error(NOT_CLASS_DAY);
   const db = admin();
-  const row = { student_id: student.id, date, method, pickup: student.grp === "elementary" ? pickupCode() : null };
+  const row = { student_id: student.id, date, method, pickup: student.grp === "elementary" ? pickupCode() : null, ...extra };
   const ins = await db.from("checkins").insert(row).select().single();
   if (!ins.error) return { already: false, checkin: ins.data };
   if (ins.error.code !== "23505") throw new Error(ins.error.message);

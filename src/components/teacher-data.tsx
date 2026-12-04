@@ -22,8 +22,9 @@ function useTeacherDataValue(role: StaffRole) {
 
   const load = useCallback(async () => {
     const db = sb(), since = addDays(dayKey(), -180);
-    const [s, c, se, l, p, cs, n, m, an, rr, ab, rm] = await Promise.all([
-      db.from("students").select("*").order("name"),
+    const [s0, c0, se, l, p, cs, n, m, an, rr, ab, rm] = await Promise.all([
+      // Kids-ministry children have their own screens; the teacher screens are the discipleship class.
+      db.from("students").select("*").neq("ministry", "kids").order("name"),
       db.from("checkins").select("*").gte("date", since).order("at", { ascending: false }).limit(5000),
       db.from("sessions").select("*").order("date", { ascending: false }).limit(200),
       db.from("shepherd_lessons").select("*").order("date"),
@@ -36,6 +37,10 @@ function useTeacherDataValue(role: StaffRole) {
       db.from("absences").select("*").gte("date", addDays(dayKey(), -120)).limit(5000),
       db.from("reminders").select("*").gte("date", addDays(dayKey(), -120)).limit(5000),
     ]);
+    // Before the ministry column exists, every student is in the discipleship class.
+    const s = s0.error?.message.includes("ministry") ? await db.from("students").select("*").order("name") : s0;
+    const mine = new Set((s.data || []).map(x => x.id as string));
+    const c = c0.data ? { ...c0, data: c0.data.filter(x => mine.has(x.student_id)) } : c0;
     const e = s.error || c.error || se.error || l.error || p.error;
     if (e) { setError(e.message); return; }
     setError("");
